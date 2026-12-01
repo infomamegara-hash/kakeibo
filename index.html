@@ -2043,12 +2043,30 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
   .kb-bar-fill.over { background: linear-gradient(90deg, #ef4444, #fb7185); }
 
   
-  /* Force vertical scroll on Summary & History tabs */
-  .kb-scrollable-panel {
+  /* Unified single-scroll layout for Summary & History tabs */
+  #tab-summary:not(.hidden), #tab-history:not(.hidden) {
+    display: flex !important;
+    flex-direction: column !important;
+    height: calc(100dvh - 112px) !important;
+    max-height: calc(100dvh - 112px) !important;
+    overflow: hidden !important;
+  }
+  .kb-inner-scroll {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
-    max-height: calc(100dvh - 115px) !important;
-    padding-bottom: 110px !important;
+    padding-bottom: 120px !important;
+  }
+  #kb-history-filter-wrap {
+    flex-shrink: 0 !important;
+  }
+  #kb-history-search-results {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding-bottom: 120px !important;
   }
   #kb-summary-pack .kb-card {
     padding: 10px 12px;
@@ -2913,12 +2931,21 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
     if (!pack) {
       pack = document.createElement("div");
       pack.id = "kb-summary-pack";
-      const firstChild = summaryEl.firstElementChild;
-      if (firstChild && /(20\d{2}|月)/.test(firstChild.textContent || "")) {
-        firstChild.insertAdjacentElement("afterend", pack);
-      } else {
-        summaryEl.prepend(pack);
+    }
+    const firstChild = summaryEl.firstElementChild;
+    const innerContainer = firstChild && firstChild.nextElementSibling && firstChild.nextElementSibling.id !== "kb-summary-pack"
+      ? firstChild.nextElementSibling
+      : null;
+    if (firstChild && /(20\d{2}|月)/.test(firstChild.textContent || "") && innerContainer) {
+      if (pack.parentElement !== innerContainer) {
+        innerContainer.prepend(pack);
       }
+    } else if (firstChild && /(20\d{2}|月)/.test(firstChild.textContent || "")) {
+      if (pack.previousElementSibling !== firstChild) {
+        firstChild.insertAdjacentElement("afterend", pack);
+      }
+    } else if (pack.parentElement !== summaryEl) {
+      summaryEl.prepend(pack);
     }
 
     const st = getAppState();
@@ -3333,14 +3360,16 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
   
   function enablePanelScroll(el) {
     if (!el) return;
-    el.classList.add("kb-scrollable-panel");
-    let p = el.parentElement;
-    while (p && p !== document.body) {
-      const st = window.getComputedStyle(p);
-      if (st.overflowY === "hidden") {
-        p.style.overflowY = "visible";
-      }
-      p = p.parentElement;
+    el.classList.remove("kb-scrollable-panel");
+    const firstChild = el.firstElementChild;
+    if (firstChild && /(20\d{2}|月)/.test(firstChild.textContent || "")) {
+      firstChild.style.flexShrink = "0";
+      Array.from(el.children).forEach(ch => {
+        if (ch === firstChild || ch.id === "kb-history-filter-wrap" || ch.id === "kb-history-search-results") return;
+        ch.classList.add("kb-inner-scroll");
+      });
+    } else {
+      el.classList.add("kb-inner-scroll");
     }
   }
 
