@@ -2042,6 +2042,21 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
   .kb-bar-fill.warn { background: linear-gradient(90deg, #f59e0b, #fb923c); }
   .kb-bar-fill.over { background: linear-gradient(90deg, #ef4444, #fb7185); }
 
+  
+  /* Force vertical scroll on Summary & History tabs */
+  .kb-scrollable-panel {
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    max-height: calc(100dvh - 115px) !important;
+    padding-bottom: 110px !important;
+  }
+  #kb-summary-pack .kb-card {
+    padding: 10px 12px;
+  }
+  #kb-summary-pack .kb-bars-wrap {
+    height: 96px;
+  }
+
   /* Summary Cards Pack */
   #kb-summary-pack {
     display: flex;
@@ -3158,7 +3173,8 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
     input.addEventListener("input", () => {
       searchQuery = input.value;
       clearBtn.style.display = searchQuery ? "block" : "none";
-      renderHistoryFilterResults(historyEl);
+      enablePanelScroll(historyEl);
+    renderHistoryFilterResults(historyEl);
     });
     clearBtn.onclick = () => {
       input.value = "";
@@ -3314,10 +3330,25 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
     renderTimer = setTimeout(renderAll, 30);
   }
 
+  
+  function enablePanelScroll(el) {
+    if (!el) return;
+    el.classList.add("kb-scrollable-panel");
+    let p = el.parentElement;
+    while (p && p !== document.body) {
+      const st = window.getComputedStyle(p);
+      if (st.overflowY === "hidden") {
+        p.style.overflowY = "visible";
+      }
+      p = p.parentElement;
+    }
+  }
+
   function renderAll() {
     const { inputEl, historyEl, summaryEl } = findTabPanels();
     const expenses = getExpenses();
     renderInputBudgetBar(inputEl, expenses);
+    enablePanelScroll(summaryEl);
     renderSummaryPack(summaryEl, expenses);
     renderHistoryFilterResults(historyEl);
   }
