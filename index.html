@@ -120,6 +120,7 @@
     }
   </style>
 
+
 <style>
   .ccat-edit-btn {
     border: 1px dashed #475569 !important;
@@ -130,7 +131,7 @@
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.84);
+    background: rgba(0, 0, 0, 0.85);
     z-index: 10000;
     align-items: center;
     justify-content: center;
@@ -143,21 +144,21 @@
     border-radius: 16px;
     width: 100%;
     max-width: 380px;
-    max-height: 85vh;
+    max-height: 86vh;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    box-shadow: 0 12px 36px rgba(0,0,0,0.8);
+    box-shadow: 0 12px 36px rgba(0,0,0,0.85);
   }
   .ccat-modal-header {
-    padding: 14px 16px;
+    padding: 13px 16px;
     border-bottom: 1px solid #262d3d;
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
   .ccat-modal-title { color: #d9ad40; font-size: 15px; font-weight: bold; }
-  .ccat-close-x { background: transparent; border: none; color: #94a3b8; font-size: 22px; cursor: pointer; }
+  .ccat-close-x { background: transparent; border: none; color: #94a3b8; font-size: 22px; cursor: pointer; line-height: 1; }
   .ccat-add-section { padding: 12px 16px; background: #0d1017; border-bottom: 1px solid #262d3d; }
   .ccat-emoji-palette { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; scrollbar-width: none; }
   .ccat-emoji-palette::-webkit-scrollbar { display: none; }
@@ -166,25 +167,28 @@
     width: 32px; height: 32px; font-size: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
   .ccat-add-row { display: flex; gap: 6px; }
-  #ccat-new-icon {
+  #ccat-new-icon, .ccat-inline-icon {
     width: 44px; text-align: center; background: #161b26; color: #fff;
-    border: 1px solid #334155; border-radius: 8px; font-size: 16px; padding: 8px 4px;
+    border: 1px solid #334155; border-radius: 8px; font-size: 16px; padding: 7px 4px; outline: none;
   }
-  #ccat-new-name {
+  #ccat-new-name, .ccat-inline-name {
     flex: 1; min-width: 0; background: #161b26; color: #fff;
-    border: 1px solid #334155; border-radius: 8px; font-size: 14px; padding: 8px 10px;
+    border: 1px solid #334155; border-radius: 8px; font-size: 14px; padding: 7px 10px; outline: none;
   }
+  #ccat-new-name:focus, .ccat-inline-name:focus { border-color: #d9ad40; }
   #ccat-add-btn {
     background: #d9ad40; color: #0b0e14; border: none; border-radius: 8px;
     padding: 0 14px; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap;
   }
   .ccat-list { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
-  .ccat-row {
-    display: flex; align-items: center; gap: 8px; background: #181e2c;
-    border: 1px solid #283144; border-radius: 10px; padding: 8px 10px;
+  .ccat-item-wrap {
+    background: #181e2c; border: 1px solid #283144; border-radius: 10px; overflow: hidden;
   }
-  .ccat-row.hidden-cat { opacity: 0.45; background: #11151f; }
-  .ccat-row-info { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+  .ccat-item-wrap.hidden-cat { opacity: 0.48; background: #11151f; }
+  .ccat-row {
+    display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+  }
+  .ccat-row-info { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0; cursor: pointer; }
   .ccat-row-icon { font-size: 18px; }
   .ccat-row-name { color: #f1f5f9; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ccat-ctrl-group { display: flex; align-items: center; gap: 4px; }
@@ -202,11 +206,19 @@
     background: rgba(229, 62, 62, 0.15); color: #fc8181; border: 1px solid rgba(229, 62, 62, 0.4);
     border-radius: 6px; padding: 4px 7px; font-size: 12px; cursor: pointer;
   }
+  .ccat-inline-editor {
+    display: flex; gap: 6px; padding: 8px 10px; background: #0f131c; border-top: 1px solid #262d3d;
+  }
+  .ccat-inline-save {
+    background: #d9ad40; color: #0b0e14; border: none; border-radius: 6px;
+    padding: 0 10px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap;
+  }
   .ccat-modal-footer {
     padding: 10px 16px; border-top: 1px solid #262d3d; display: flex;
     justify-content: space-between; align-items: center; background: #0d1017;
   }
   .ccat-reset-btn { background: transparent; border: none; color: #64748b; font-size: 11px; text-decoration: underline; cursor: pointer; }
+  .ccat-reset-btn.confirming { color: #fc8181; font-weight: bold; text-decoration: none; }
   .ccat-done-btn {
     background: #d9ad40; color: #0b0e14; border: none; border-radius: 8px;
     padding: 8px 18px; font-size: 13px; font-weight: bold; cursor: pointer;
@@ -215,7 +227,7 @@
 <script>
 window.__KAKEIBO_CAT_MGR__ = (function() {
   const KEY = "kakeibo_custom_categories_v2";
-  const ORIG = [{"name": "食費", "emoji": "🍽️"}, {"name": "日用品", "emoji": "🧻"}, {"name": "交通費", "emoji": "🚃"}, {"name": "趣味・娯楽", "emoji": "🎮"}, {"name": "交際費", "emoji": "🍻"}, {"name": "通信・光熱費", "emoji": "⚡"}, {"name": "医療・健康", "emoji": "💊"}, {"name": "衣服・美容", "emoji": "👕"}, {"name": "その他", "emoji": "📦"}];
+  const ORIG = [{"name": "食費", "emoji": "🍽️"}, {"name": "日用品", "emoji": "🧻"}, {"name": "交通費", "emoji": "🚃"}, {"name": "趣味・娯楽", "emoji": "🎮"}, {"name": "交際費", "emoji": "🍻"}, {"name": "光熱・通信", "emoji": "⚡"}, {"name": "医療・健康", "emoji": "🏥"}, {"name": "その他", "emoji": "📦"}];
 
   function loadAll() {
     try {
@@ -233,13 +245,25 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
   }
 
   function getActiveForApp() {
-    const all = loadAll();
-    const vis = all.filter(c => c.visible !== false);
-    const hid = all.filter(c => c.visible === false);
-    return [...vis, ...hid].map(c => ({ name: c.name, emoji: c.emoji, _hidden: c.visible === false }));
+    return loadAll().map(c => ({ name: c.name, emoji: c.emoji, visible: c.visible !== false }));
   }
 
-  return { KEY, ORIG, loadAll, saveAll, getActiveForApp };
+  function syncWithApp(appCats) {
+    const raw = localStorage.getItem(KEY);
+    if (!raw && Array.isArray(appCats) && appCats.length > 0) {
+      const seeded = appCats.map((c, i) => ({
+        id: "seed_" + i,
+        name: c.name,
+        emoji: c.emoji || "🏷️",
+        visible: c.visible !== false,
+        isDefault: ORIG.some(o => o.name === c.name)
+      }));
+      saveAll(seeded);
+    }
+    return getActiveForApp();
+  }
+
+  return { KEY, ORIG, loadAll, saveAll, getActiveForApp, syncWithApp };
 })();
 </script>
 
@@ -673,6 +697,10 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
           state.categories = [...DEFAULT_CATEGORIES];
         }
 
+        if (window.__KAKEIBO_CAT_MGR__) {
+          state.categories = window.__KAKEIBO_CAT_MGR__.syncWithApp(state.categories);
+          await persistCategories();
+        }
         if (!state.categories.some(c => c.name === state.selectedCategory)) {
           state.selectedCategory = state.categories[0]?.name || 'その他';
         }
@@ -695,6 +723,15 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
         }
         await idbSet(LS_CATEGORIES_KEY, state.categories);
       }
+
+      window.__KAKEIBO_APPLY_CATS__ = async function(newList) {
+        state.categories = newList;
+        const firstVis = state.categories.find(c => c.visible !== false) || state.categories[0];
+        if (firstVis && !state.categories.some(c => c.visible !== false && c.name === state.selectedCategory)) {
+          state.selectedCategory = firstVis.name;
+        }
+        await persistCategories();
+      };
 
       /* =====================================================================
          4. ユーティリティ関数
@@ -1691,6 +1728,7 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
 </script>
 
 
+
 <div id="cat-custom-modal">
   <div class="ccat-modal-box">
     <div class="ccat-modal-header">
@@ -1717,7 +1755,8 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
 (function() {
   const MGR = window.__KAKEIBO_CAT_MGR__;
   const EMOJIS = ["☕","🍽️","🛒","🚃","🍜","🎬","📚","💻","🏥","👕","🏠","⚡","📱","✈️","🎁","💈","🍺","🎮","🏋️","🧾","💰","🔧","🐶","✨"];
-  let dirty = false;
+  let editingId = null;
+  let resetConfirm = false;
 
   function applyDomPatches() {
     const all = MGR.loadAll();
@@ -1730,7 +1769,7 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
       return Array.from(allNames).some(n => txt === n || txt.endsWith(" " + n) || txt.endsWith(n));
     });
 
-    if (buttons.length === 0) return false;
+    if (buttons.length === 0) return;
     const container = buttons[0].parentElement;
 
     buttons.forEach(b => {
@@ -1758,7 +1797,6 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
       };
       container.appendChild(editBtn);
     }
-    return true;
   }
 
   function renderList() {
@@ -1767,39 +1805,42 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
     listEl.innerHTML = "";
 
     list.forEach((cat, idx) => {
+      const wrap = document.createElement("div");
+      wrap.className = "ccat-item-wrap" + (cat.visible === false ? " hidden-cat" : "");
+
       const row = document.createElement("div");
-      row.className = "ccat-row" + (cat.visible === false ? " hidden-cat" : "");
+      row.className = "ccat-row";
 
       const info = document.createElement("div");
       info.className = "ccat-row-info";
       info.innerHTML = `<span class="ccat-row-icon">${cat.emoji}</span><span class="ccat-row-name">${cat.name}</span>`;
       info.onclick = () => {
-        const nextName = prompt("カテゴリ名を変更", cat.name);
-        if (nextName && nextName.trim()) {
-          cat.name = nextName.trim().slice(0, 12);
-          const nextIcon = prompt("アイコン（絵文字）を変更", cat.emoji);
-          if (nextIcon && nextIcon.trim()) cat.emoji = nextIcon.trim().slice(0, 4);
-          MGR.saveAll(list);
-          dirty = true;
-          renderList();
-        }
+        editingId = (editingId === cat.id) ? null : cat.id;
+        renderList();
       };
 
       const ctrls = document.createElement("div");
       ctrls.className = "ccat-ctrl-group";
 
+      const editToggle = document.createElement("button");
+      editToggle.type = "button"; editToggle.className = "ccat-mini-btn"; editToggle.textContent = "✏️";
+      editToggle.onclick = () => {
+        editingId = (editingId === cat.id) ? null : cat.id;
+        renderList();
+      };
+
       const up = document.createElement("button");
       up.type = "button"; up.className = "ccat-mini-btn"; up.textContent = "↑"; up.disabled = idx === 0;
       up.onclick = () => {
         [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
-        MGR.saveAll(list); dirty = true; renderList();
+        MGR.saveAll(list); renderList();
       };
 
       const down = document.createElement("button");
       down.type = "button"; down.className = "ccat-mini-btn"; down.textContent = "↓"; down.disabled = idx === list.length - 1;
       down.onclick = () => {
         [list[idx], list[idx + 1]] = [list[idx + 1], list[idx]];
-        MGR.saveAll(list); dirty = true; renderList();
+        MGR.saveAll(list); renderList();
       };
 
       const vis = document.createElement("button");
@@ -1807,42 +1848,77 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
       vis.type = "button"; vis.className = "ccat-vis-btn" + (isVis ? "" : " off");
       vis.textContent = isVis ? "表示" : "非表示";
       vis.onclick = () => {
-        if (isVis && list.filter(c => c.visible !== false).length <= 1) {
-          alert("最低1つは表示状態にしておく必要があります。");
-          return;
-        }
+        if (isVis && list.filter(c => c.visible !== false).length <= 1) return;
         cat.visible = !isVis;
-        MGR.saveAll(list); dirty = true; renderList();
+        MGR.saveAll(list); renderList();
       };
 
-      ctrls.appendChild(up); ctrls.appendChild(down); ctrls.appendChild(vis);
+      ctrls.appendChild(editToggle);
+      ctrls.appendChild(up);
+      ctrls.appendChild(down);
+      ctrls.appendChild(vis);
 
       if (!cat.isDefault) {
         const del = document.createElement("button");
         del.type = "button"; del.className = "ccat-del-btn"; del.textContent = "×";
         del.onclick = () => {
           const next = list.filter(c => c.id !== cat.id);
-          MGR.saveAll(next); dirty = true; renderList();
+          MGR.saveAll(next); renderList();
         };
         ctrls.appendChild(del);
       }
 
-      row.appendChild(info); row.appendChild(ctrls);
-      listEl.appendChild(row);
+      row.appendChild(info);
+      row.appendChild(ctrls);
+      wrap.appendChild(row);
+
+      if (editingId === cat.id) {
+        const ed = document.createElement("div");
+        ed.className = "ccat-inline-editor";
+        const iconBox = document.createElement("input");
+        iconBox.type = "text"; iconBox.className = "ccat-inline-icon"; iconBox.maxLength = 4; iconBox.value = cat.emoji;
+        const nameBox = document.createElement("input");
+        nameBox.type = "text"; nameBox.className = "ccat-inline-name"; nameBox.maxLength = 12; nameBox.value = cat.name;
+        const saveOne = document.createElement("button");
+        saveOne.type = "button"; saveOne.className = "ccat-inline-save"; saveOne.textContent = "変更保存";
+        saveOne.onclick = () => {
+          const newN = nameBox.value.trim();
+          const newE = (iconBox.value.trim() || "🏷️").slice(0, 4);
+          if (newN) {
+            cat.name = newN.slice(0, 12);
+            cat.emoji = newE;
+            MGR.saveAll(list);
+          }
+          editingId = null;
+          renderList();
+        };
+        ed.appendChild(iconBox);
+        ed.appendChild(nameBox);
+        ed.appendChild(saveOne);
+        wrap.appendChild(ed);
+      }
+
+      listEl.appendChild(wrap);
     });
   }
 
   function openModal() {
-    dirty = false;
+    editingId = null;
+    resetConfirm = false;
+    const resetBtn = document.getElementById("ccat-reset-btn");
+    resetBtn.textContent = "初期カテゴリに戻す";
+    resetBtn.classList.remove("confirming");
     renderList();
     document.getElementById("cat-custom-modal").classList.add("open");
   }
 
-  function closeModal() {
-    document.getElementById("cat-custom-modal").classList.remove("open");
-    if (dirty) {
-      location.reload();
+  async function applyAndClose() {
+    const activeList = MGR.getActiveForApp();
+    if (typeof window.__KAKEIBO_APPLY_CATS__ === "function") {
+      await window.__KAKEIBO_APPLY_CATS__(activeList);
     }
+    document.getElementById("cat-custom-modal").classList.remove("open");
+    location.reload();
   }
 
   function setupModalEvents() {
@@ -1864,21 +1940,28 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
       list.push({ id: "cust_" + Date.now(), name: name.slice(0, 12), emoji, visible: true, isDefault: false });
       MGR.saveAll(list);
       nameIn.value = "";
-      dirty = true;
       renderList();
     };
 
-    document.getElementById("ccat-close-x").onclick = closeModal;
-    document.getElementById("ccat-done-btn").onclick = closeModal;
+    document.getElementById("ccat-close-x").onclick = applyAndClose;
+    document.getElementById("ccat-done-btn").onclick = applyAndClose;
     document.getElementById("cat-custom-modal").onclick = (e) => {
-      if (e.target.id === "cat-custom-modal") closeModal();
+      if (e.target.id === "cat-custom-modal") applyAndClose();
     };
-    document.getElementById("ccat-reset-btn").onclick = () => {
-      if (confirm("初期カテゴリに戻しますか？")) {
-        localStorage.removeItem(MGR.KEY);
-        dirty = true;
-        renderList();
+
+    const resetBtn = document.getElementById("ccat-reset-btn");
+    resetBtn.onclick = () => {
+      if (!resetConfirm) {
+        resetConfirm = true;
+        resetBtn.textContent = "本当に初期化しますか？（再タップ）";
+        resetBtn.classList.add("confirming");
+        return;
       }
+      localStorage.removeItem(MGR.KEY);
+      resetConfirm = false;
+      resetBtn.textContent = "初期カテゴリに戻す";
+      resetBtn.classList.remove("confirming");
+      renderList();
     };
   }
 
