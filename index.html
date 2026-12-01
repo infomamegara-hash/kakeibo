@@ -1576,5 +1576,681 @@
 })();
 </script>
 
+
+<!-- Custom Category Manager -->
+<style>
+  #custom-cat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin: 8px 0;
+  }
+  .ccat-btn {
+    background: #161b26;
+    color: #e2e8f0;
+    border: 1px solid #2d3748;
+    border-radius: 10px;
+    padding: 7px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s ease;
+    min-height: 48px;
+  }
+  .ccat-btn.active {
+    background: rgba(217, 173, 64, 0.18);
+    border-color: #d9ad40;
+    color: #f6d365;
+    box-shadow: 0 0 0 1px rgba(217, 173, 64, 0.3);
+  }
+  .ccat-btn.edit-trigger {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed #475569;
+    color: #94a3b8;
+  }
+  .ccat-icon {
+    font-size: 16px;
+    line-height: 1.1;
+  }
+  .ccat-name {
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  /* Modal */
+  #cat-custom-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.82);
+    z-index: 10000;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  #cat-custom-modal.open { display: flex; }
+  .ccat-modal-box {
+    background: #131722;
+    border: 1px solid #d9ad40;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 380px;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.75);
+  }
+  .ccat-modal-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid #262d3d;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ccat-modal-title {
+    color: #d9ad40;
+    font-size: 15px;
+    font-weight: bold;
+  }
+  .ccat-close-x {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 20px;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+  .ccat-add-section {
+    padding: 12px 16px;
+    background: #0d1017;
+    border-bottom: 1px solid #262d3d;
+  }
+  .ccat-emoji-palette {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    scrollbar-width: none;
+  }
+  .ccat-emoji-palette::-webkit-scrollbar { display: none; }
+  .ccat-emoji-opt {
+    flex: 0 0 auto;
+    background: #1a202c;
+    border: 1px solid #2d3748;
+    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .ccat-emoji-opt.selected {
+    border-color: #d9ad40;
+    background: rgba(217, 173, 64, 0.2);
+  }
+  .ccat-add-row {
+    display: flex;
+    gap: 6px;
+  }
+  #ccat-new-icon {
+    width: 44px;
+    text-align: center;
+    background: #161b26;
+    color: #fff;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    font-size: 16px;
+    padding: 8px 4px;
+    outline: none;
+  }
+  #ccat-new-name {
+    flex: 1;
+    min-width: 0;
+    background: #161b26;
+    color: #fff;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    font-size: 14px;
+    padding: 8px 10px;
+    outline: none;
+  }
+  #ccat-new-name:focus, #ccat-new-icon:focus { border-color: #d9ad40; }
+  #ccat-add-btn {
+    background: #d9ad40;
+    color: #0b0e14;
+    border: none;
+    border-radius: 8px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ccat-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ccat-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #181e2c;
+    border: 1px solid #283144;
+    border-radius: 10px;
+    padding: 8px 10px;
+    transition: opacity 0.15s;
+  }
+  .ccat-row.hidden-cat {
+    opacity: 0.48;
+    background: #11151f;
+  }
+  .ccat-row-info {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    cursor: pointer;
+  }
+  .ccat-row-icon { font-size: 18px; }
+  .ccat-row-name {
+    color: #f1f5f9;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ccat-ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .ccat-mini-btn {
+    background: #232b3e;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px 7px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .ccat-mini-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .ccat-vis-btn {
+    background: rgba(217, 173, 64, 0.15);
+    color: #d9ad40;
+    border: 1px solid rgba(217, 173, 64, 0.5);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .ccat-vis-btn.off {
+    background: #1e2536;
+    color: #64748b;
+    border-color: #334155;
+    font-weight: normal;
+  }
+  .ccat-del-btn {
+    background: rgba(229, 62, 62, 0.15);
+    color: #fc8181;
+    border: 1px solid rgba(229, 62, 62, 0.4);
+    border-radius: 6px;
+    padding: 4px 7px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .ccat-modal-footer {
+    padding: 10px 16px;
+    border-top: 1px solid #262d3d;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #0d1017;
+  }
+  .ccat-reset-btn {
+    background: transparent;
+    border: none;
+    color: #64748b;
+    font-size: 11px;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .ccat-done-btn {
+    background: #d9ad40;
+    color: #0b0e14;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+</style>
+
+<div id="cat-custom-modal">
+  <div class="ccat-modal-box">
+    <div class="ccat-modal-header">
+      <div class="ccat-modal-title">⚙️ カテゴリのカスタマイズ</div>
+      <button type="button" class="ccat-close-x" id="ccat-close-x">×</button>
+    </div>
+    <div class="ccat-add-section">
+      <div class="ccat-emoji-palette" id="ccat-emoji-palette"></div>
+      <div class="ccat-add-row">
+        <input type="text" id="ccat-new-icon" value="☕" maxlength="4" aria-label="アイコン" />
+        <input type="text" id="ccat-new-name" placeholder="新しいカテゴリ名（例：カフェ）" maxlength="12" />
+        <button type="button" id="ccat-add-btn">追加</button>
+      </div>
+    </div>
+    <div class="ccat-list" id="ccat-list"></div>
+    <div class="ccat-modal-footer">
+      <button type="button" class="ccat-reset-btn" id="ccat-reset-btn">初期カテゴリに戻す</button>
+      <button type="button" class="ccat-done-btn" id="ccat-done-btn">完了</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const CAT_STORAGE_KEY = "kakeibo_custom_categories_v1";
+  const EMOJI_PRESETS = ["☕","🍽️","🛒","🚃","🍜","🎬","📚","💻","🏥","👕","🏠","⚡","📱","✈️","🎁","💈","🍺","🎮","🏋️","🧾","💰","🔧","🐶","✨"];
+
+  let categories = [];
+  let defaultOriginals = [];
+  let origButtons = [];
+  let origContainer = null;
+  let activeCat = null;
+  let lastSaveClickTime = 0;
+
+  function extractIconAndName(btn) {
+    const children = Array.from(btn.children).filter(el => el.textContent.trim().length > 0);
+    if (children.length >= 2) {
+      return {
+        icon: children[0].textContent.trim(),
+        name: children[children.length - 1].textContent.trim()
+      };
+    }
+    const raw = btn.textContent.trim().replace(/\s+/g, " ");
+    const m = raw.match(/^([\uD800-\uDBFF][\uDC00-\uDFFF](?:\uFE0F|\u200D[\uD800-\uDBFF][\uDC00-\uDFFF])*|[^\w\sぁ-んァ-ヶ一-龠々ー])\s*(.+)$/);
+    if (m && m[2]) {
+      return { icon: m[1].trim(), name: m[2].trim() };
+    }
+    return { icon: "🏷️", name: raw };
+  }
+
+  function loadCategories(parsedDefaults) {
+    try {
+      const raw = localStorage.getItem(CAT_STORAGE_KEY);
+      if (raw) {
+        const list = JSON.parse(raw);
+        if (Array.isArray(list) && list.length > 0) return list;
+      }
+    } catch (e) {}
+    return parsedDefaults.map((c, idx) => ({
+      id: "def_" + idx + "_" + c.name,
+      icon: c.icon,
+      name: c.name,
+      visible: true,
+      isDefault: true
+    }));
+  }
+
+  function saveCategories() {
+    localStorage.setItem(CAT_STORAGE_KEY, JSON.stringify(categories));
+  }
+
+  function updateHeaderDisplay(cat) {
+    if (!cat) return;
+    const allKnownNames = new Set([
+      ...defaultOriginals.map(c => c.name),
+      ...categories.map(c => c.name)
+    ]);
+    const nodes = Array.from(document.querySelectorAll("div, span, p, label")).filter(el => {
+      if (el.closest("#custom-cat-grid") || el.closest("#cat-custom-modal") || el.closest("#memo-suggest-wrap")) return false;
+      if (origContainer && origContainer.contains(el)) return false;
+      if (el.children.length > 2) return false;
+      const t = el.textContent.trim();
+      if (!t || t.length > 22) return false;
+      for (const n of allKnownNames) {
+        if (t === n || t.endsWith(" " + n) || t.endsWith(n)) return true;
+      }
+      return false;
+    });
+
+    nodes.forEach(el => {
+      if (el.children.length === 2) {
+        el.children[0].textContent = cat.icon;
+        el.children[1].textContent = cat.name;
+      } else if (el.children.length === 0) {
+        const t = el.textContent.trim();
+        const hasPrefixIcon = t.includes(" ") || Array.from(allKnownNames).some(n => t.length > n.length && t.endsWith(n));
+        el.textContent = hasPrefixIcon ? `${cat.icon} ${cat.name}` : cat.name;
+      }
+    });
+  }
+
+  function selectCategory(cat) {
+    activeCat = cat;
+    const matchIdx = origButtons.findIndex(b => extractIconAndName(b).name === cat.name);
+    if (matchIdx >= 0) {
+      origButtons[matchIdx].click();
+    } else if (origButtons.length > 0) {
+      origButtons[0].click();
+    }
+    updateHeaderDisplay(cat);
+    setTimeout(() => updateHeaderDisplay(cat), 10);
+    renderGrid();
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById("custom-cat-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    const visibleList = categories.filter(c => c.visible);
+    visibleList.forEach(cat => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ccat-btn" + (activeCat && activeCat.id === cat.id ? " active" : "");
+      btn.innerHTML = `<span class="ccat-icon">${cat.icon}</span><span class="ccat-name">${cat.name}</span>`;
+      btn.onclick = () => selectCategory(cat);
+      grid.appendChild(btn);
+    });
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "ccat-btn edit-trigger";
+    editBtn.innerHTML = `<span class="ccat-icon">⚙️</span><span class="ccat-name">編集</span>`;
+    editBtn.onclick = openModal;
+    grid.appendChild(editBtn);
+  }
+
+  function renderModalList() {
+    const listEl = document.getElementById("ccat-list");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+
+    categories.forEach((cat, idx) => {
+      const row = document.createElement("div");
+      row.className = "ccat-row" + (cat.visible ? "" : " hidden-cat");
+
+      const info = document.createElement("div");
+      info.className = "ccat-row-info";
+      info.title = "タップして名前・アイコンを編集";
+      info.innerHTML = `<span class="ccat-row-icon">${cat.icon}</span><span class="ccat-row-name">${cat.name}</span>`;
+      info.onclick = () => {
+        const nextName = prompt("カテゴリ名を変更", cat.name);
+        if (nextName && nextName.trim()) {
+          cat.name = nextName.trim().slice(0, 12);
+          const nextIcon = prompt("アイコン（絵文字）を変更", cat.icon);
+          if (nextIcon && nextIcon.trim()) {
+            cat.icon = nextIcon.trim().slice(0, 4);
+          }
+          saveCategories();
+          if (activeCat && activeCat.id === cat.id) updateHeaderDisplay(cat);
+          renderModalList();
+          renderGrid();
+        }
+      };
+
+      const ctrls = document.createElement("div");
+      ctrls.className = "ccat-ctrl-group";
+
+      const upBtn = document.createElement("button");
+      upBtn.type = "button";
+      upBtn.className = "ccat-mini-btn";
+      upBtn.textContent = "↑";
+      upBtn.disabled = idx === 0;
+      upBtn.onclick = () => {
+        if (idx === 0) return;
+        [categories[idx - 1], categories[idx]] = [categories[idx], categories[idx - 1]];
+        saveCategories();
+        renderModalList();
+        renderGrid();
+      };
+
+      const downBtn = document.createElement("button");
+      downBtn.type = "button";
+      downBtn.className = "ccat-mini-btn";
+      downBtn.textContent = "↓";
+      downBtn.disabled = idx === categories.length - 1;
+      downBtn.onclick = () => {
+        if (idx >= categories.length - 1) return;
+        [categories[idx], categories[idx + 1]] = [categories[idx + 1], categories[idx]];
+        saveCategories();
+        renderModalList();
+        renderGrid();
+      };
+
+      const visBtn = document.createElement("button");
+      visBtn.type = "button";
+      visBtn.className = "ccat-vis-btn" + (cat.visible ? "" : " off");
+      visBtn.textContent = cat.visible ? "表示" : "非表示";
+      visBtn.onclick = () => {
+        const visibleCount = categories.filter(c => c.visible).length;
+        if (cat.visible && visibleCount <= 1) {
+          alert("最低1つは表示状態にしておく必要があります。");
+          return;
+        }
+        cat.visible = !cat.visible;
+        saveCategories();
+        if (!cat.visible && activeCat && activeCat.id === cat.id) {
+          const fallback = categories.find(c => c.visible);
+          if (fallback) selectCategory(fallback);
+        }
+        renderModalList();
+        renderGrid();
+      };
+
+      ctrls.appendChild(upBtn);
+      ctrls.appendChild(downBtn);
+      ctrls.appendChild(visBtn);
+
+      if (!cat.isDefault) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "ccat-del-btn";
+        delBtn.textContent = "×";
+        delBtn.onclick = () => {
+          categories = categories.filter(c => c.id !== cat.id);
+          saveCategories();
+          if (activeCat && activeCat.id === cat.id) {
+            const fallback = categories.find(c => c.visible);
+            if (fallback) selectCategory(fallback);
+          }
+          renderModalList();
+          renderGrid();
+        };
+        ctrls.appendChild(delBtn);
+      }
+
+      row.appendChild(info);
+      row.appendChild(ctrls);
+      listEl.appendChild(row);
+    });
+  }
+
+  function openModal() {
+    renderModalList();
+    document.getElementById("cat-custom-modal").classList.add("open");
+  }
+
+  function closeModal() {
+    document.getElementById("cat-custom-modal").classList.remove("open");
+  }
+
+  function installStorageHooks() {
+    const fallbackName = defaultOriginals[0] ? defaultOriginals[0].name : null;
+
+    function patchRecordObject(obj) {
+      if (!obj || typeof obj !== "object" || !activeCat) return obj;
+      const isRecentSave = (Date.now() - lastSaveClickTime) < 1500;
+      if (!isRecentSave) return obj;
+      if (fallbackName && obj.category === fallbackName && activeCat.name !== fallbackName) {
+        obj.category = activeCat.name;
+        if ("icon" in obj) obj.icon = activeCat.icon;
+        if ("categoryIcon" in obj) obj.categoryIcon = activeCat.icon;
+      }
+      if (fallbackName && obj.cat === fallbackName && activeCat.name !== fallbackName) {
+        obj.cat = activeCat.name;
+        if ("icon" in obj) obj.icon = activeCat.icon;
+      }
+      return obj;
+    }
+
+    const origSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key !== CAT_STORAGE_KEY && typeof value === "string" && (Date.now() - lastSaveClickTime) < 1500 && activeCat && fallbackName && activeCat.name !== fallbackName) {
+        try {
+          const parsed = JSON.parse(value);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const lastItem = parsed[parsed.length - 1];
+            const firstItem = parsed[0];
+            patchRecordObject(lastItem);
+            patchRecordObject(firstItem);
+            value = JSON.stringify(parsed);
+          } else if (parsed && typeof parsed === "object") {
+            patchRecordObject(parsed);
+            value = JSON.stringify(parsed);
+          }
+        } catch (e) {}
+      }
+      return origSetItem.call(this, key, value);
+    };
+
+    if (window.IDBObjectStore) {
+      const origAdd = IDBObjectStore.prototype.add;
+      IDBObjectStore.prototype.add = function(val, key) {
+        patchRecordObject(val);
+        return key !== undefined ? origAdd.call(this, val, key) : origAdd.call(this, val);
+      };
+      const origPut = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function(val, key) {
+        patchRecordObject(val);
+        return key !== undefined ? origPut.call(this, val, key) : origPut.call(this, val);
+      };
+    }
+  }
+
+  function initCustomCategories() {
+    if (document.getElementById("custom-cat-grid")) return;
+
+    const allBtns = Array.from(document.querySelectorAll("button"));
+    const saveBtn = allBtns.find(b => b.textContent.includes("保存"));
+    if (saveBtn) {
+      saveBtn.addEventListener("click", () => { lastSaveClickTime = Date.now(); }, true);
+    }
+
+    const knownKeywords = ["食費", "日用品", "交通費", "交際費", "趣味", "娯楽", "光熱費", "通信費", "医療", "衣服", "その他"];
+    const matched = allBtns.filter(b => {
+      if (b === saveBtn) return false;
+      if (b.closest("#memo-suggest-wrap") || b.closest("#cat-custom-modal")) return false;
+      const t = b.textContent.trim();
+      return t.length > 0 && t.length <= 12 && knownKeywords.some(k => t.includes(k));
+    });
+
+    if (matched.length === 0) return;
+
+    origContainer = matched[0].parentElement;
+    origButtons = Array.from(origContainer.querySelectorAll("button"));
+    defaultOriginals = origButtons.map(extractIconAndName);
+    categories = loadCategories(defaultOriginals);
+
+    origContainer.style.display = "none";
+
+    const grid = document.createElement("div");
+    grid.id = "custom-cat-grid";
+    origContainer.insertAdjacentElement("beforebegin", grid);
+
+    // Emoji Palette Setup
+    const palette = document.getElementById("ccat-emoji-palette");
+    const newIconInput = document.getElementById("ccat-new-icon");
+    const newNameInput = document.getElementById("ccat-new-name");
+    EMOJI_PRESETS.forEach(em => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ccat-emoji-opt";
+      b.textContent = em;
+      b.onclick = () => {
+        newIconInput.value = em;
+        newNameInput.focus();
+      };
+      palette.appendChild(b);
+    });
+
+    document.getElementById("ccat-add-btn").onclick = () => {
+      const name = newNameInput.value.trim();
+      const icon = (newIconInput.value.trim() || "🏷️").slice(0, 4);
+      if (!name) {
+        newNameInput.focus();
+        return;
+      }
+      const newCat = {
+        id: "cust_" + Date.now(),
+        icon: icon,
+        name: name.slice(0, 12),
+        visible: true,
+        isDefault: false
+      };
+      categories.push(newCat);
+      saveCategories();
+      newNameInput.value = "";
+      renderModalList();
+      selectCategory(newCat);
+    };
+
+    document.getElementById("ccat-close-x").onclick = closeModal;
+    document.getElementById("ccat-done-btn").onclick = closeModal;
+    document.getElementById("cat-custom-modal").onclick = (e) => {
+      if (e.target.id === "cat-custom-modal") closeModal();
+    };
+    document.getElementById("ccat-reset-btn").onclick = () => {
+      if (confirm("カテゴリの並び順と表示状態を初期設定に戻しますか？（追加したカテゴリも削除されます）")) {
+        localStorage.removeItem(CAT_STORAGE_KEY);
+        categories = loadCategories(defaultOriginals);
+        saveCategories();
+        renderModalList();
+        const firstVis = categories.find(c => c.visible);
+        if (firstVis) selectCategory(firstVis);
+      }
+    };
+
+    installStorageHooks();
+
+    const firstVisible = categories.find(c => c.visible) || categories[0];
+    if (firstVisible) {
+      selectCategory(firstVisible);
+    } else {
+      renderGrid();
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initCustomCategories);
+  } else {
+    initCustomCategories();
+  }
+})();
+</script>
+
 </body>
 </html>
