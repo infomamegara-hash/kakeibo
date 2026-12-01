@@ -1,0 +1,16 @@
+{
+  "name": "家計簿",
+  "short_name": "家計簿",
+  "start_url": "https://infomamegara-hash.github.io/kakeibo/",
+  "scope": "https://infomamegara-hash.github.io/kakeibo/",
+  "display": "standalone",
+  "background_color": "#0f121a",
+  "theme_color": "#0f121a",
+  "icons": [
+    {
+      "src": "https://infomamegara-hash.github.io/kakeibo/piggy-icon.png?v=2",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
