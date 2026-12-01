@@ -612,6 +612,7 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
         viewMonth: new Date().getMonth() + 1,
         deleteConfirmPending: false
       };
+      window.__KAKEIBO_BRIDGE__ = { getState: () => state };
 
       /* =====================================================================
          3. 二重永続化レイヤー (LocalStorage + IndexedDB)
@@ -704,6 +705,7 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
         if (!state.categories.some(c => c.name === state.selectedCategory)) {
           state.selectedCategory = state.categories[0]?.name || 'その他';
         }
+        window.dispatchEvent(new CustomEvent('kakeibo:loaded'));
       }
 
       async function persistExpenses() {
@@ -713,6 +715,7 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
           console.warn('LocalStorage write error:', e);
         }
         await idbSet(LS_EXPENSES_KEY, state.expenses);
+        window.dispatchEvent(new CustomEvent('kakeibo:data-changed'));
       }
 
       async function persistCategories() {
@@ -1979,6 +1982,1386 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
   }
 })();
 </script>
+
+
+<!-- KAKEIBO_UPGRADE_PACK_V1_START -->
+<style>
+  /* Compact Budget Bar (Input Tab) */
+  #kb-input-budget-slot {
+    margin-bottom: 8px;
+  }
+  .kb-slim-budget {
+    background: #131722;
+    border: 1px solid #262d3d;
+    border-radius: 12px;
+    padding: 6px 10px;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s;
+  }
+  .kb-slim-budget:active { border-color: #d9ad40; }
+  .kb-slim-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .kb-slim-left {
+    color: #cbd5e1;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kb-slim-right {
+    color: #f6d365;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .kb-slim-right.over { color: #fb7185; }
+  .kb-bar-track {
+    width: 100%;
+    height: 5px;
+    background: #1e2536;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 5px;
+  }
+  .kb-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #d9ad40, #f6d365);
+    transition: width 0.3s ease;
+  }
+  .kb-bar-fill.warn { background: linear-gradient(90deg, #f59e0b, #fb923c); }
+  .kb-bar-fill.over { background: linear-gradient(90deg, #ef4444, #fb7185); }
+
+  /* Summary Cards Pack */
+  #kb-summary-pack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 10px 0 12px 0;
+  }
+  .kb-card {
+    background: #131722;
+    border: 1px solid #262d3d;
+    border-radius: 16px;
+    padding: 13px 14px;
+  }
+  .kb-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .kb-card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .kb-chip-btn {
+    background: #1d2436;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .kb-chip-btn.active {
+    background: rgba(217, 173, 64, 0.2);
+    border-color: #d9ad40;
+    color: #f6d365;
+  }
+  .kb-budget-main {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .kb-budget-rem {
+    font-size: 20px;
+    font-weight: 800;
+    color: #f6d365;
+    font-variant-numeric: tabular-nums;
+  }
+  .kb-budget-rem.over { color: #fb7185; }
+  .kb-budget-sub {
+    font-size: 11px;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+  }
+  .kb-budget-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .kb-daily-pill {
+    background: rgba(217, 173, 64, 0.14);
+    border: 1px solid rgba(217, 173, 64, 0.4);
+    color: #f6d365;
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .kb-daily-pill.over {
+    background: rgba(244, 63, 94, 0.14);
+    border-color: rgba(244, 63, 94, 0.45);
+    color: #fb7185;
+  }
+
+  /* NMD Badge & Mini Dot Calendar */
+  .kb-nmd-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kb-nmd-big {
+    font-size: 22px;
+    font-weight: 800;
+    color: #34d399;
+    font-variant-numeric: tabular-nums;
+  }
+  .kb-nmd-rate {
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .kb-nmd-dots {
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    gap: 4px;
+    margin-top: 9px;
+  }
+  .kb-nmd-dot {
+    height: 16px;
+    border-radius: 4px;
+    font-size: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+  .kb-nmd-dot.zero {
+    background: rgba(16, 185, 129, 0.24);
+    border: 1px solid rgba(52, 211, 153, 0.6);
+    color: #6ee7b7;
+    font-weight: 700;
+  }
+  .kb-nmd-dot.spent {
+    background: #1b2232;
+    border: 1px solid #2b354b;
+    color: #64748b;
+  }
+  .kb-nmd-dot.future {
+    background: transparent;
+    border: 1px dashed #242c3e;
+    color: #3b465e;
+  }
+  .kb-nmd-legend {
+    display: flex;
+    gap: 10px;
+    margin-top: 7px;
+    font-size: 10px;
+    color: #64748b;
+  }
+
+  /* Monthly Bar Chart */
+  .kb-mom-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kb-mom-badge.down { background: rgba(16,185,129,0.16); color: #34d399; }
+  .kb-mom-badge.up { background: rgba(244,63,94,0.16); color: #fb7185; }
+  .kb-mom-badge.flat { background: #1e2536; color: #94a3b8; }
+  .kb-chart-info {
+    font-size: 11px;
+    color: #cbd5e1;
+    margin-bottom: 8px;
+    min-height: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .kb-bars-wrap {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 122px;
+    padding-top: 16px;
+    border-bottom: 1px solid #262d3d;
+  }
+  .kb-bar-col {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    cursor: pointer;
+    user-select: none;
+  }
+  .kb-bar-val {
+    font-size: 9px;
+    color: #94a3b8;
+    margin-bottom: 3px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .kb-bar-col.selected .kb-bar-val {
+    color: #f6d365;
+    font-weight: 700;
+  }
+  .kb-bar-body {
+    width: 100%;
+    max-width: 28px;
+    min-height: 3px;
+    border-radius: 5px 5px 2px 2px;
+    background: linear-gradient(180deg, #475569, #334155);
+    transition: height 0.25s ease;
+  }
+  .kb-bar-col.selected .kb-bar-body {
+    background: linear-gradient(180deg, #f6d365, #d9ad40);
+    box-shadow: 0 0 10px rgba(217, 173, 64, 0.35);
+  }
+  .kb-bar-labels {
+    display: flex;
+    gap: 5px;
+    margin-top: 4px;
+  }
+  .kb-bar-lbl {
+    flex: 1;
+    text-align: center;
+    font-size: 10px;
+    color: #64748b;
+    white-space: nowrap;
+  }
+  .kb-bar-lbl.selected { color: #f6d365; font-weight: 700; }
+
+  /* Backup Reminder */
+  .kb-backup-alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(217, 173, 64, 0.11);
+    border: 1px solid rgba(217, 173, 64, 0.45);
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 11px;
+    color: #fde68a;
+  }
+  .kb-backup-btn {
+    background: #d9ad40;
+    color: #0b0e14;
+    border: none;
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .kb-nav-dot {
+    position: absolute;
+    top: 4px;
+    right: calc(50% - 16px);
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #f59e0b;
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.85);
+    pointer-events: none;
+  }
+
+  /* History Search & Filter */
+  #kb-history-filter-wrap {
+    background: #131722;
+    border: 1px solid #262d3d;
+    border-radius: 14px;
+    padding: 10px;
+    margin: 8px 0 10px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .kb-search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  #kb-search-input {
+    width: 100%;
+    box-sizing: border-box;
+    background: #0b0e14;
+    color: #f1f5f9;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 8px 32px 8px 11px;
+    font-size: 13px;
+    outline: none;
+  }
+  #kb-search-input:focus { border-color: #d9ad40; }
+  #kb-search-clear {
+    position: absolute;
+    right: 8px;
+    background: #262d3d;
+    color: #cbd5e1;
+    border: none;
+    border-radius: 999px;
+    width: 20px;
+    height: 20px;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    display: none;
+  }
+  .kb-filter-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  #kb-cat-filter {
+    flex: 1;
+    min-width: 0;
+    background: #0b0e14;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 9px;
+    padding: 6px 8px;
+    font-size: 12px;
+    outline: none;
+  }
+  .kb-scope-group {
+    display: flex;
+    background: #0b0e14;
+    border: 1px solid #334155;
+    border-radius: 9px;
+    padding: 2px;
+    flex-shrink: 0;
+  }
+  .kb-scope-btn {
+    background: transparent;
+    color: #94a3b8;
+    border: none;
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .kb-scope-btn.active {
+    background: rgba(217, 173, 64, 0.22);
+    color: #f6d365;
+  }
+  #kb-history-search-results {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .kb-search-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(217, 173, 64, 0.1);
+    border: 1px solid rgba(217, 173, 64, 0.35);
+    border-radius: 11px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #e2e8f0;
+  }
+  .kb-search-total {
+    font-size: 15px;
+    font-weight: 800;
+    color: #f6d365;
+    font-variant-numeric: tabular-nums;
+  }
+  .kb-res-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #131722;
+    border: 1px solid #262d3d;
+    border-radius: 12px;
+    padding: 10px 12px;
+    cursor: pointer;
+  }
+  .kb-res-item:active { border-color: #d9ad40; }
+  .kb-res-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .kb-res-emoji {
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .kb-res-meta {
+    min-width: 0;
+  }
+  .kb-res-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #f1f5f9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kb-res-sub {
+    font-size: 11px;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kb-res-amt {
+    font-size: 14px;
+    font-weight: 700;
+    color: #f6d365;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+  .kb-empty-msg {
+    text-align: center;
+    color: #64748b;
+    font-size: 13px;
+    padding: 24px 10px;
+  }
+
+  /* Budget Setting Modal (iOS PWA Safe) */
+  #kb-budget-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.84);
+    z-index: 10010;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  #kb-budget-modal.open { display: flex; }
+  .kb-modal-box {
+    background: #131722;
+    border: 1px solid #d9ad40;
+    border-radius: 16px;
+    padding: 18px;
+    width: 100%;
+    max-width: 340px;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.85);
+  }
+  .kb-modal-title {
+    color: #f6d365;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  #kb-budget-input {
+    width: 100%;
+    box-sizing: border-box;
+    background: #0b0e14;
+    color: #f6d365;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 20px;
+    font-weight: 700;
+    text-align: right;
+    outline: none;
+    margin-bottom: 10px;
+  }
+  #kb-budget-input:focus { border-color: #d9ad40; }
+  .kb-preset-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .kb-preset-btn {
+    flex: 1;
+    min-width: 52px;
+    background: #1d2436;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 6px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .kb-modal-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .kb-btn-ghost {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 12px;
+    cursor: pointer;
+    padding: 6px 4px;
+  }
+  .kb-btn-cancel {
+    background: #262d3d;
+    color: #cbd5e1;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .kb-btn-save {
+    background: #d9ad40;
+    color: #0b0e14;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>
+
+<div id="kb-budget-modal">
+  <div class="kb-modal-box">
+    <div class="kb-modal-title">🎯 今月の目標予算（円）</div>
+    <input type="number" id="kb-budget-input" inputmode="numeric" min="0" step="1000" placeholder="例：50000" />
+    <div class="kb-preset-row">
+      <button type="button" class="kb-preset-btn" data-val="30000">3万円</button>
+      <button type="button" class="kb-preset-btn" data-val="50000">5万円</button>
+      <button type="button" class="kb-preset-btn" data-val="80000">8万円</button>
+      <button type="button" class="kb-preset-btn" data-val="100000">10万円</button>
+      <button type="button" class="kb-preset-btn" data-val="150000">15万円</button>
+    </div>
+    <div class="kb-modal-actions">
+      <button type="button" class="kb-btn-ghost" id="kb-budget-clear">設定を解除</button>
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="kb-btn-cancel" id="kb-budget-cancel">閉じる</button>
+        <button type="button" class="kb-btn-save" id="kb-budget-save">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const BUDGET_KEY = "kakeibo_monthly_budget_v1";
+  const LAST_CSV_KEY = "kakeibo_last_csv_export_v1";
+  const FIRST_SEEN_KEY = "kakeibo_first_seen_v1";
+
+  let trendMonthsCount = 6;
+  let selectedChartYm = null;
+  let filterScope = "MONTH"; // "MONTH" | "ALL"
+  let searchQuery = "";
+  let filterCategory = "ALL";
+  let lastCatSignature = "";
+
+  if (!localStorage.getItem(FIRST_SEEN_KEY)) {
+    localStorage.setItem(FIRST_SEEN_KEY, String(Date.now()));
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function fmtYen(n) {
+    return "¥" + Math.round(Number(n) || 0).toLocaleString("ja-JP");
+  }
+
+  function fmtShortYen(n) {
+    const v = Math.round(Number(n) || 0);
+    if (v === 0) return "0";
+    if (v >= 10000) {
+      const m = v / 10000;
+      return (m >= 10 ? Math.round(m) : Math.round(m * 10) / 10) + "万";
+    }
+    if (v >= 1000) {
+      return (Math.round((v / 1000) * 10) / 10) + "k";
+    }
+    return String(v);
+  }
+
+  function getAppState() {
+    if (window.__KAKEIBO_BRIDGE__ && typeof window.__KAKEIBO_BRIDGE__.getState === "function") {
+      return window.__KAKEIBO_BRIDGE__.getState();
+    }
+    return null;
+  }
+
+  function getExpenses() {
+    const st = getAppState();
+    if (st && Array.isArray(st.expenses)) return st.expenses;
+    return [];
+  }
+
+  function getCategories() {
+    const st = getAppState();
+    if (st && Array.isArray(st.categories)) return st.categories;
+    return [];
+  }
+
+  function getBudget() {
+    const n = parseInt(localStorage.getItem(BUDGET_KEY) || "0", 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function setBudget(val) {
+    const n = parseInt(val || "0", 10);
+    if (Number.isFinite(n) && n > 0) {
+      localStorage.setItem(BUDGET_KEY, String(n));
+    } else {
+      localStorage.removeItem(BUDGET_KEY);
+    }
+  }
+
+  function ymStr(y, m) {
+    return `${y}-${String(m).padStart(2, "0")}`;
+  }
+
+  function getMonthExpenses(expenses, y, m) {
+    const prefix = ymStr(y, m);
+    return expenses.filter(e => String(e.date || "").startsWith(prefix));
+  }
+
+  function sumAmount(list) {
+    return list.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+  }
+
+  function findTabPanels() {
+    const badge = document.getElementById("selected-cat-badge");
+    const inputEl =
+      document.getElementById("tab-input") ||
+      document.getElementById("view-input") ||
+      document.getElementById("panel-input") ||
+      (badge ? (badge.closest("section") || badge.closest("main > div")) : null);
+
+    let historyEl =
+      document.getElementById("tab-history") ||
+      document.getElementById("view-history") ||
+      document.getElementById("panel-history");
+    let summaryEl =
+      document.getElementById("tab-summary") ||
+      document.getElementById("view-summary") ||
+      document.getElementById("panel-summary");
+
+    if ((!historyEl || !summaryEl) && inputEl && inputEl.parentElement) {
+      const siblings = Array.from(inputEl.parentElement.children).filter(
+        el => el.tagName === "SECTION" || el.tagName === "DIV"
+      );
+      const idx = siblings.indexOf(inputEl);
+      if (idx >= 0) {
+        if (!historyEl && siblings[idx + 1]) historyEl = siblings[idx + 1];
+        if (!summaryEl && siblings[idx + 2]) summaryEl = siblings[idx + 2];
+      }
+    }
+    return { inputEl, historyEl, summaryEl };
+  }
+
+  function calcBudgetStats(expenses, budget, y, m) {
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth() + 1;
+    const curD = now.getDate();
+    const daysInMonth = new Date(y, m, 0).getDate();
+
+    const spent = sumAmount(getMonthExpenses(expenses, y, m));
+    const remaining = budget - spent;
+    const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+    const rawPct = budget > 0 ? Math.round((spent / budget) * 100) : 0;
+
+    const isCurrent = (y === curY && m === curM);
+    const isPast = (y < curY || (y === curY && m < curM));
+    const remainingDays = isCurrent
+      ? Math.max(1, daysInMonth - curD + 1)
+      : (isPast ? 0 : daysInMonth);
+    const perDay = remainingDays > 0 && remaining > 0 ? Math.floor(remaining / remainingDays) : 0;
+
+    return { spent, remaining, pct, rawPct, isCurrent, isPast, remainingDays, perDay, daysInMonth };
+  }
+
+  function calcNmdStats(expenses, y, m) {
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth() + 1;
+    const curD = now.getDate();
+    const daysInMonth = new Date(y, m, 0).getDate();
+
+    let elapsed = 0;
+    if (y < curY || (y === curY && m < curM)) {
+      elapsed = daysInMonth;
+    } else if (y === curY && m === curM) {
+      elapsed = curD;
+    }
+
+    const monthList = getMonthExpenses(expenses, y, m);
+    const spentDaySet = new Set();
+    monthList.forEach(e => {
+      if ((Number(e.amount) || 0) > 0 && e.date) {
+        const d = parseInt(String(e.date).split("-")[2], 10);
+        if (d >= 1 && d <= daysInMonth) spentDaySet.add(d);
+      }
+    });
+
+    let spentElapsed = 0;
+    spentDaySet.forEach(d => { if (d <= elapsed) spentElapsed++; });
+
+    const nmdCount = Math.max(0, elapsed - spentElapsed);
+    const rate = elapsed > 0 ? Math.round((nmdCount / elapsed) * 100) : 0;
+    return { elapsed, nmdCount, rate, daysInMonth, spentDaySet };
+  }
+
+  function getBackupStatus(expenses) {
+    if (!expenses || expenses.length === 0) return { needsBackup: false, days: 0 };
+    const lastExport = parseInt(localStorage.getItem(LAST_CSV_KEY) || "0", 10);
+    let refTs = lastExport;
+    if (!refTs) {
+      let earliest = parseInt(localStorage.getItem(FIRST_SEEN_KEY) || String(Date.now()), 10);
+      expenses.forEach(e => {
+        if (e.date) {
+          const ts = new Date(e.date + "T00:00:00").getTime();
+          if (Number.isFinite(ts) && ts < earliest) earliest = ts;
+        }
+      });
+      refTs = earliest;
+    }
+    const days = Math.floor((Date.now() - refTs) / 86400000);
+    return { needsBackup: days >= 30, days, neverExported: !lastExport };
+  }
+
+  function recordCsvExport() {
+    localStorage.setItem(LAST_CSV_KEY, String(Date.now()));
+    setTimeout(renderAll, 50);
+  }
+
+  function findNativeCsvExportButton() {
+    const btns = Array.from(document.querySelectorAll("button, a"));
+    return btns.find(b => {
+      if (b.closest("#kb-summary-pack")) return false;
+      const t = (b.textContent || "").trim();
+      return t.includes("CSV") && /(書き出|出力|エクスポート|ダウンロード|保存|バックアップ)/.test(t);
+    });
+  }
+
+  /* =========================================================
+     1. Budget Modal
+  ========================================================= */
+  function openBudgetModal() {
+    const modal = document.getElementById("kb-budget-modal");
+    const input = document.getElementById("kb-budget-input");
+    const cur = getBudget();
+    input.value = cur > 0 ? String(cur) : "";
+    modal.classList.add("open");
+    setTimeout(() => input.focus(), 60);
+  }
+
+  function closeBudgetModal() {
+    document.getElementById("kb-budget-modal").classList.remove("open");
+  }
+
+  function setupBudgetModal() {
+    const modal = document.getElementById("kb-budget-modal");
+    const input = document.getElementById("kb-budget-input");
+    document.querySelectorAll(".kb-preset-btn").forEach(btn => {
+      btn.onclick = () => { input.value = btn.getAttribute("data-val"); };
+    });
+    document.getElementById("kb-budget-save").onclick = () => {
+      setBudget(input.value);
+      closeBudgetModal();
+      renderAll();
+    };
+    document.getElementById("kb-budget-clear").onclick = () => {
+      setBudget(0);
+      closeBudgetModal();
+      renderAll();
+    };
+    document.getElementById("kb-budget-cancel").onclick = closeBudgetModal;
+    modal.onclick = (e) => { if (e.target === modal) closeBudgetModal(); };
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        setBudget(input.value);
+        closeBudgetModal();
+        renderAll();
+      }
+    };
+  }
+
+  /* =========================================================
+     2. Input Tab Compact Budget Bar
+  ========================================================= */
+  function renderInputBudgetBar(inputEl, expenses) {
+    if (!inputEl) return;
+    let slot = document.getElementById("kb-input-budget-slot");
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.id = "kb-input-budget-slot";
+      const badge = document.getElementById("selected-cat-badge");
+      let anchor = badge;
+      while (anchor && anchor.parentElement && anchor.parentElement !== inputEl) {
+        anchor = anchor.parentElement;
+      }
+      if (anchor && anchor.parentElement === inputEl) {
+        anchor.insertAdjacentElement("beforebegin", slot);
+      } else {
+        inputEl.prepend(slot);
+      }
+    }
+
+    const now = new Date();
+    const budget = getBudget();
+    if (budget <= 0) {
+      slot.innerHTML = `
+        <div class="kb-slim-budget" id="kb-open-budget-slim">
+          <div class="kb-slim-row">
+            <span class="kb-slim-left">🎯 今月の予算ゲージ</span>
+            <span class="kb-slim-right" style="color:#94a3b8; font-weight:600;">未設定（タップして設定）</span>
+          </div>
+        </div>
+      `;
+    } else {
+      const s = calcBudgetStats(expenses, budget, now.getFullYear(), now.getMonth() + 1);
+      const isOver = s.remaining < 0;
+      const barCls = isOver ? "over" : (s.rawPct >= 80 ? "warn" : "");
+      const rightText = isOver
+        ? `超過 ${fmtYen(Math.abs(s.remaining))}`
+        : `残 ${fmtYen(s.remaining)}（${fmtYen(s.perDay)}/日）`;
+
+      slot.innerHTML = `
+        <div class="kb-slim-budget" id="kb-open-budget-slim">
+          <div class="kb-slim-row">
+            <span class="kb-slim-left">🎯 今月 ${s.rawPct}% <span style="color:#64748b;">(${fmtShortYen(s.spent)}/${fmtShortYen(budget)})</span></span>
+            <span class="kb-slim-right ${isOver ? "over" : ""}">${rightText}</span>
+          </div>
+          <div class="kb-bar-track"><div class="kb-bar-fill ${barCls}" style="width:${s.pct}%"></div></div>
+        </div>
+      `;
+    }
+    const trigger = document.getElementById("kb-open-budget-slim");
+    if (trigger) trigger.onclick = openBudgetModal;
+  }
+
+  /* =========================================================
+     3. Summary Tab (Backup Badge + Budget + NMD + Trend Chart)
+  ========================================================= */
+  function renderNavBackupDot(needsBackup) {
+    const sumTabBtn = document.querySelector('button[data-tab="summary"]');
+    if (!sumTabBtn) return;
+    sumTabBtn.style.position = "relative";
+    let dot = sumTabBtn.querySelector(".kb-nav-dot");
+    if (needsBackup && !dot) {
+      dot = document.createElement("span");
+      dot.className = "kb-nav-dot";
+      sumTabBtn.appendChild(dot);
+    } else if (!needsBackup && dot) {
+      dot.remove();
+    }
+  }
+
+  function renderSummaryPack(summaryEl, expenses) {
+    const backup = getBackupStatus(expenses);
+    renderNavBackupDot(backup.needsBackup);
+    if (!summaryEl) return;
+
+    let pack = document.getElementById("kb-summary-pack");
+    if (!pack) {
+      pack = document.createElement("div");
+      pack.id = "kb-summary-pack";
+      const firstChild = summaryEl.firstElementChild;
+      if (firstChild && /(20\d{2}|月)/.test(firstChild.textContent || "")) {
+        firstChild.insertAdjacentElement("afterend", pack);
+      } else {
+        summaryEl.prepend(pack);
+      }
+    }
+
+    const st = getAppState();
+    const now = new Date();
+    const viewY = st ? st.viewYear : now.getFullYear();
+    const viewM = st ? st.viewMonth : (now.getMonth() + 1);
+    const budget = getBudget();
+
+    // 1) Backup Banner
+    let backupHtml = "";
+    if (backup.needsBackup) {
+      const msg = backup.neverExported
+        ? `📦 記録開始から${backup.days}日経過：CSVバックアップを推奨`
+        : `📦 前回のCSV書き出しから${backup.days}日経過しています`;
+      backupHtml = `
+        <div class="kb-backup-alert">
+          <span>${msg}</span>
+          <button type="button" class="kb-backup-btn" id="kb-quick-csv-btn">今すぐ保存</button>
+        </div>
+      `;
+    }
+
+    // 2) Budget Card
+    let budgetHtml = "";
+    if (budget <= 0) {
+      budgetHtml = `
+        <div class="kb-card">
+          <div class="kb-card-head">
+            <div class="kb-card-title">🎯 月間予算ゲージ</div>
+            <button type="button" class="kb-chip-btn active" id="kb-sum-budget-btn">予算を設定</button>
+          </div>
+          <div style="font-size:12px; color:#94a3b8;">月の目標予算を設定すると、残り予算と「1日あたりあと〇〇円使えるか」を自動計算します。</div>
+        </div>
+      `;
+    } else {
+      const s = calcBudgetStats(expenses, budget, viewY, viewM);
+      const isOver = s.remaining < 0;
+      const barCls = isOver ? "over" : (s.rawPct >= 80 ? "warn" : "");
+      let pillHtml = "";
+      if (isOver) {
+        pillHtml = `<span class="kb-daily-pill over">予算超過 ${fmtYen(Math.abs(s.remaining))}</span>`;
+      } else if (s.remainingDays > 0) {
+        pillHtml = `<span class="kb-daily-pill">1日あたりあと ${fmtYen(s.perDay)}（残${s.remainingDays}日）</span>`;
+      } else {
+        pillHtml = `<span class="kb-daily-pill">達成！（${fmtYen(s.remaining)} 黒字）</span>`;
+      }
+      budgetHtml = `
+        <div class="kb-card">
+          <div class="kb-card-head">
+            <div class="kb-card-title">🎯 ${viewM}月の予算ゲージ</div>
+            <button type="button" class="kb-chip-btn" id="kb-sum-budget-btn">予算変更</button>
+          </div>
+          <div class="kb-budget-main">
+            <div class="kb-budget-rem ${isOver ? "over" : ""}">${isOver ? "−" + fmtYen(Math.abs(s.remaining)) : "残 " + fmtYen(s.remaining)}</div>
+            <div class="kb-budget-sub">${fmtYen(s.spent)} / ${fmtYen(budget)} (${s.rawPct}%)</div>
+          </div>
+          <div class="kb-bar-track" style="height:8px;"><div class="kb-bar-fill ${barCls}" style="width:${s.pct}%"></div></div>
+          <div class="kb-budget-meta">
+            <span>支出ペース管理</span>
+            ${pillHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    // 3) No-Money-Day (NMD) Card
+    const nmd = calcNmdStats(expenses, viewY, viewM);
+    let dotsHtml = "";
+    for (let d = 1; d <= nmd.daysInMonth; d++) {
+      let cls = "future";
+      if (d <= nmd.elapsed) {
+        cls = nmd.spentDaySet.has(d) ? "spent" : "zero";
+      }
+      dotsHtml += `<div class="kb-nmd-dot ${cls}">${d}</div>`;
+    }
+    const nmdHtml = `
+      <div class="kb-card">
+        <div class="kb-card-head" style="margin-bottom:4px;">
+          <div class="kb-card-title">✨ ノーマネーデー（支出0円の日）</div>
+          <span class="kb-nmd-rate">${viewM}月達成率 <strong style="color:#34d399;">${nmd.rate}%</strong></span>
+        </div>
+        <div class="kb-nmd-top">
+          <div class="kb-nmd-big">${nmd.nmdCount}<span style="font-size:13px; font-weight:600; color:#94a3b8; margin-left:3px;">日 / ${nmd.elapsed}日中</span></div>
+          <div style="font-size:11px; color:#64748b;">支出あり ${nmd.elapsed - nmd.nmdCount}日</div>
+        </div>
+        <div class="kb-nmd-dots">${dotsHtml}</div>
+        <div class="kb-nmd-legend">
+          <span><span style="color:#34d399;">■</span> 0円デー</span>
+          <span><span style="color:#475569;">■</span> 支出あり</span>
+        </div>
+      </div>
+    `;
+
+    // 4) Monthly Trend Bar Chart
+    const months = [];
+    for (let i = trendMonthsCount - 1; i >= 0; i--) {
+      const dt = new Date(viewY, viewM - 1 - i, 1);
+      const y = dt.getFullYear();
+      const m = dt.getMonth() + 1;
+      const list = getMonthExpenses(expenses, y, m);
+      months.push({ y, m, ym: ymStr(y, m), total: sumAmount(list), count: list.length });
+    }
+    const maxVal = Math.max(1, ...months.map(x => x.total));
+    const curMonthObj = months[months.length - 1];
+    const prevMonthObj = months.length >= 2 ? months[months.length - 2] : null;
+
+    if (!selectedChartYm || !months.some(x => x.ym === selectedChartYm)) {
+      selectedChartYm = curMonthObj.ym;
+    }
+    const activeBarObj = months.find(x => x.ym === selectedChartYm) || curMonthObj;
+
+    let momHtml = `<span class="kb-mom-badge flat">先月データなし</span>`;
+    if (prevMonthObj && prevMonthObj.total > 0) {
+      const diff = curMonthObj.total - prevMonthObj.total;
+      const pctDiff = Math.round((diff / prevMonthObj.total) * 100);
+      if (diff < 0) {
+        momHtml = `<span class="kb-mom-badge down">先月比 ${fmtYen(diff)} (${pctDiff}%)</span>`;
+      } else if (diff > 0) {
+        momHtml = `<span class="kb-mom-badge up">先月比 +${fmtYen(diff)} (+${pctDiff}%)</span>`;
+      } else {
+        momHtml = `<span class="kb-mom-badge flat">先月比 ±0円</span>`;
+      }
+    } else if (prevMonthObj && curMonthObj.total > 0) {
+      momHtml = `<span class="kb-mom-badge flat">先月比 +${fmtYen(curMonthObj.total)}</span>`;
+    }
+
+    const barsHtml = months.map(item => {
+      const hPct = item.total > 0 ? Math.max(6, Math.round((item.total / maxVal) * 100)) : 2;
+      const isSel = item.ym === activeBarObj.ym;
+      const valText = trendMonthsCount <= 6 ? fmtShortYen(item.total) : (isSel ? fmtShortYen(item.total) : "");
+      return `
+        <div class="kb-bar-col ${isSel ? "selected" : ""}" data-ym="${item.ym}">
+          <div class="kb-bar-val">${valText}</div>
+          <div class="kb-bar-body" style="height:${hPct}%;"></div>
+        </div>
+      `;
+    }).join("");
+
+    const labelsHtml = months.map(item => {
+      const isSel = item.ym === activeBarObj.ym;
+      return `<div class="kb-bar-lbl ${isSel ? "selected" : ""}">${item.m}月</div>`;
+    }).join("");
+
+    const chartHtml = `
+      <div class="kb-card">
+        <div class="kb-card-head">
+          <div class="kb-card-title">📊 月別の支出推移</div>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="kb-chip-btn ${trendMonthsCount === 6 ? "active" : ""}" id="kb-trend-6m">6ヶ月</button>
+            <button type="button" class="kb-chip-btn ${trendMonthsCount === 12 ? "active" : ""}" id="kb-trend-12m">12ヶ月</button>
+          </div>
+        </div>
+        <div class="kb-chart-info">
+          <span>${activeBarObj.y}年${activeBarObj.m}月：<strong style="color:#f6d365;">${fmtYen(activeBarObj.total)}</strong>（${activeBarObj.count}件）</span>
+          ${momHtml}
+        </div>
+        <div class="kb-bars-wrap">${barsHtml}</div>
+        <div class="kb-bar-labels">${labelsHtml}</div>
+      </div>
+    `;
+
+    pack.innerHTML = backupHtml + budgetHtml + nmdHtml + chartHtml;
+
+    const sumBudgetBtn = document.getElementById("kb-sum-budget-btn");
+    if (sumBudgetBtn) sumBudgetBtn.onclick = openBudgetModal;
+
+    const quickCsvBtn = document.getElementById("kb-quick-csv-btn");
+    if (quickCsvBtn) {
+      quickCsvBtn.onclick = () => {
+        const nativeBtn = findNativeCsvExportButton();
+        if (nativeBtn) nativeBtn.click();
+      };
+    }
+
+    const b6 = document.getElementById("kb-trend-6m");
+    const b12 = document.getElementById("kb-trend-12m");
+    if (b6) b6.onclick = () => { trendMonthsCount = 6; renderSummaryPack(summaryEl, getExpenses()); };
+    if (b12) b12.onclick = () => { trendMonthsCount = 12; renderSummaryPack(summaryEl, getExpenses()); };
+
+    pack.querySelectorAll(".kb-bar-col").forEach(col => {
+      col.onclick = () => {
+        selectedChartYm = col.getAttribute("data-ym");
+        renderSummaryPack(summaryEl, getExpenses());
+      };
+    });
+  }
+
+  /* =========================================================
+     4. History Tab Search & Category Filter
+  ========================================================= */
+  function openNativeEditModal(exp) {
+    const modal = document.getElementById("edit-modal");
+    if (!modal) return;
+    const st = getAppState();
+    if (st) st.deleteConfirmPending = false;
+    const idEl = document.getElementById("edit-id");
+    const dateEl = document.getElementById("edit-date");
+    const amtEl = document.getElementById("edit-amount");
+    const catEl = document.getElementById("edit-category");
+    const memoEl = document.getElementById("edit-memo");
+
+    if (catEl) {
+      const cats = getCategories().map(c => c.name);
+      if (exp.category && !cats.includes(exp.category)) cats.push(exp.category);
+      catEl.innerHTML = cats.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    }
+    if (idEl) idEl.value = exp.id ?? "";
+    if (dateEl) dateEl.value = exp.date ?? "";
+    if (amtEl) amtEl.value = exp.amount ?? "";
+    if (catEl) catEl.value = exp.category ?? "";
+    if (memoEl) memoEl.value = exp.memo ?? "";
+    modal.classList.remove("hidden");
+  }
+
+  function ensureHistoryFilterUi(historyEl) {
+    if (!historyEl || document.getElementById("kb-history-filter-wrap")) return;
+
+    const wrap = document.createElement("div");
+    wrap.id = "kb-history-filter-wrap";
+    wrap.innerHTML = `
+      <div class="kb-search-box">
+        <input type="text" id="kb-search-input" placeholder="🔍 メモ・カテゴリで検索（例：うどん、コンビニ）" />
+        <button type="button" id="kb-search-clear" aria-label="クリア">×</button>
+      </div>
+      <div class="kb-filter-row">
+        <select id="kb-cat-filter"><option value="ALL">すべてのカテゴリ</option></select>
+        <div class="kb-scope-group">
+          <button type="button" class="kb-scope-btn active" id="kb-scope-month">表示中の月</button>
+          <button type="button" class="kb-scope-btn" id="kb-scope-all">全期間</button>
+        </div>
+      </div>
+    `;
+
+    const resBox = document.createElement("div");
+    resBox.id = "kb-history-search-results";
+
+    const firstChild = historyEl.firstElementChild;
+    if (firstChild && /(20\d{2}|月)/.test(firstChild.textContent || "")) {
+      firstChild.insertAdjacentElement("afterend", wrap);
+      wrap.insertAdjacentElement("afterend", resBox);
+    } else {
+      historyEl.prepend(resBox);
+      historyEl.prepend(wrap);
+    }
+
+    const input = document.getElementById("kb-search-input");
+    const clearBtn = document.getElementById("kb-search-clear");
+    const catSel = document.getElementById("kb-cat-filter");
+    const btnMonth = document.getElementById("kb-scope-month");
+    const btnAll = document.getElementById("kb-scope-all");
+
+    input.addEventListener("input", () => {
+      searchQuery = input.value;
+      clearBtn.style.display = searchQuery ? "block" : "none";
+      renderHistoryFilterResults(historyEl);
+    });
+    clearBtn.onclick = () => {
+      input.value = "";
+      searchQuery = "";
+      clearBtn.style.display = "none";
+      renderHistoryFilterResults(historyEl);
+    };
+    catSel.addEventListener("change", () => {
+      filterCategory = catSel.value;
+      renderHistoryFilterResults(historyEl);
+    });
+    btnMonth.onclick = () => {
+      filterScope = "MONTH";
+      btnMonth.classList.add("active");
+      btnAll.classList.remove("active");
+      renderHistoryFilterResults(historyEl);
+    };
+    btnAll.onclick = () => {
+      filterScope = "ALL";
+      btnAll.classList.add("active");
+      btnMonth.classList.remove("active");
+      renderHistoryFilterResults(historyEl);
+    };
+  }
+
+  function syncCategoryFilterOptions(expenses) {
+    const catSel = document.getElementById("kb-cat-filter");
+    if (!catSel) return;
+    const catMap = new Map();
+    getCategories().forEach(c => catMap.set(c.name, c.emoji || "🏷️"));
+    expenses.forEach(e => {
+      if (e.category && !catMap.has(e.category)) catMap.set(e.category, "🏷️");
+    });
+    const sig = Array.from(catMap.keys()).join("|");
+    if (sig === lastCatSignature) return;
+    lastCatSignature = sig;
+
+    const prev = filterCategory;
+    let opts = `<option value="ALL">すべてのカテゴリ</option>`;
+    catMap.forEach((emoji, name) => {
+      opts += `<option value="${esc(name)}">${esc(emoji)} ${esc(name)}</option>`;
+    });
+    catSel.innerHTML = opts;
+    if (prev !== "ALL" && catMap.has(prev)) {
+      catSel.value = prev;
+    } else {
+      filterCategory = "ALL";
+      catSel.value = "ALL";
+    }
+  }
+
+  function renderHistoryFilterResults(historyEl) {
+    if (!historyEl) return;
+    ensureHistoryFilterUi(historyEl);
+
+    const expenses = getExpenses();
+    syncCategoryFilterOptions(expenses);
+
+    const resBox = document.getElementById("kb-history-search-results");
+    const filterWrap = document.getElementById("kb-history-filter-wrap");
+    if (!resBox || !filterWrap) return;
+
+    const q = searchQuery.trim().toLowerCase();
+    const isFiltering = (q.length > 0) || (filterCategory !== "ALL") || (filterScope === "ALL");
+
+    const firstChild = historyEl.firstElementChild;
+    const isFirstMonthBar = firstChild && firstChild !== filterWrap && /(20\d{2}|月)/.test(firstChild.textContent || "");
+
+    Array.from(historyEl.children).forEach(child => {
+      if (child === filterWrap || child === resBox) return;
+      if (child === firstChild && isFirstMonthBar) {
+        child.style.display = (isFiltering && filterScope === "ALL") ? "none" : "";
+        return;
+      }
+      child.style.display = isFiltering ? "none" : "";
+    });
+
+    if (!isFiltering) {
+      resBox.style.display = "none";
+      return;
+    }
+
+    const st = getAppState();
+    const now = new Date();
+    const viewY = st ? st.viewYear : now.getFullYear();
+    const viewM = st ? st.viewMonth : (now.getMonth() + 1);
+    const targetPrefix = ymStr(viewY, viewM);
+
+    const matched = expenses.filter(e => {
+      if (filterScope === "MONTH" && !String(e.date || "").startsWith(targetPrefix)) return false;
+      if (filterCategory !== "ALL" && e.category !== filterCategory) return false;
+      if (q) {
+        const hay = `${e.memo || ""} ${e.category || ""} ${e.amount || ""} ${e.date || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      const cmp = String(b.date || "").localeCompare(String(a.date || ""));
+      if (cmp !== 0) return cmp;
+      return String(b.id || "").localeCompare(String(a.id || ""));
+    });
+
+    const total = sumAmount(matched);
+    const emojiMap = new Map();
+    getCategories().forEach(c => emojiMap.set(c.name, c.emoji || "🏷️"));
+
+    const scopeLabel = filterScope === "ALL" ? "全期間" : `${viewY}年${viewM}月`;
+    let html = `
+      <div class="kb-search-summary">
+        <span>${scopeLabel}の該当：<strong>${matched.length}件</strong></span>
+        <span class="kb-search-total">${fmtYen(total)}</span>
+      </div>
+    `;
+
+    if (matched.length === 0) {
+      html += `<div class="kb-empty-msg">条件に一致する記録がありません</div>`;
+    } else {
+      html += matched.map((item, idx) => {
+        const emoji = emojiMap.get(item.category) || "🏷️";
+        const memo = item.memo ? esc(item.memo) : `<span style="color:#64748b;">メモなし</span>`;
+        return `
+          <div class="kb-res-item" data-ridx="${idx}">
+            <div class="kb-res-left">
+              <span class="kb-res-emoji">${esc(emoji)}</span>
+              <div class="kb-res-meta">
+                <div class="kb-res-title">${esc(item.category || "その他")} <span style="font-size:11px; color:#64748b; font-weight:400;">${esc(item.date || "")}</span></div>
+                <div class="kb-res-sub">${memo}</div>
+              </div>
+            </div>
+            <div class="kb-res-amt">${fmtYen(item.amount)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    resBox.innerHTML = html;
+    resBox.style.display = "flex";
+
+    resBox.querySelectorAll(".kb-res-item").forEach(el => {
+      el.onclick = () => {
+        const idx = parseInt(el.getAttribute("data-ridx"), 10);
+        if (matched[idx]) openNativeEditModal(matched[idx]);
+      };
+    });
+  }
+
+  /* =========================================================
+     5. Master Render & Event Hooks
+  ========================================================= */
+  let renderTimer = null;
+  function scheduleRender() {
+    if (renderTimer) clearTimeout(renderTimer);
+    renderTimer = setTimeout(renderAll, 30);
+  }
+
+  function renderAll() {
+    const { inputEl, historyEl, summaryEl } = findTabPanels();
+    const expenses = getExpenses();
+    renderInputBudgetBar(inputEl, expenses);
+    renderSummaryPack(summaryEl, expenses);
+    renderHistoryFilterResults(historyEl);
+  }
+
+  function installCsvTracking() {
+    document.addEventListener("click", (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest("button, a") : null;
+      if (btn && !btn.closest("#kb-summary-pack")) {
+        const t = (btn.textContent || "").trim();
+        if (t.includes("CSV") && /(書き出|出力|エクスポート|ダウンロード|保存|バックアップ)/.test(t)) {
+          recordCsvExport();
+        }
+      }
+      if (btn && !btn.closest("#kb-history-filter-wrap") && !btn.closest("#kb-budget-modal")) {
+        scheduleRender();
+      }
+    }, true);
+
+    const origAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function() {
+      if (this.download && String(this.download).toLowerCase().endsWith(".csv")) {
+        recordCsvExport();
+      }
+      return origAnchorClick.apply(this, arguments);
+    };
+  }
+
+  function boot() {
+    setupBudgetModal();
+    installCsvTracking();
+    window.addEventListener("kakeibo:data-changed", scheduleRender);
+    window.addEventListener("kakeibo:loaded", scheduleRender);
+    renderAll();
+    setTimeout(renderAll, 250);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+<!-- KAKEIBO_UPGRADE_PACK_V1_END -->
 
 </body>
 </html>
