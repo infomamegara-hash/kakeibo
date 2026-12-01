@@ -5,11 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Kakeibo Zero - 最速支出家計簿</title>
 
-  <!-- PWA / iOS ホーム画面追加用メタタグ -->
+  <!-- PWA / iOS ホーム画面追加用メタタグ＆アイコン設定 -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="家計簿Zero" />
   <meta name="theme-color" content="#0d0f12" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./piggy-icon.png?v=2" />
+  <link rel="icon" type="image/png" href="./piggy-icon.png?v=2" />
+  <link rel="manifest" href="./manifest.json" />
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -81,7 +84,11 @@
       padding-bottom: calc(var(--sab) + 0.5rem);
     }
 
-    /* スクロールバー非表示（スッキリしたスマホUI） */
+    .drawer-safe-bottom {
+      padding-bottom: calc(var(--sab) + 0.75rem);
+    }
+
+    /* スクロールバー非表示 */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -112,9 +119,6 @@
       filter: invert(0.8);
     }
   </style>
-<link rel="apple-touch-icon" sizes="180x180" href="https://infomamegara-hash.github.io/kakeibo/piggy-icon.png?v=2">
-<link rel="icon" type="image/png" href="https://infomamegara-hash.github.io/kakeibo/piggy-icon.png?v=2">
-<link rel="manifest" href="https://infomamegara-hash.github.io/kakeibo/manifest.json">
 </head>
 <body class="font-sans antialiased">
 
@@ -125,9 +129,9 @@
     <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-[90%] max-w-[390px] flex flex-col items-center gap-2"></div>
 
     <!-- =========================================================
-         タブ1: 【入力】画面（初期表示・最速入力特化）
+         タブ1: 【入力】画面（電卓非表示・1画面完結レイアウト）
     ========================================================== -->
-    <section id="view-input" class="flex-1 flex flex-col overflow-hidden">
+    <section id="view-input" class="flex-1 flex flex-col min-h-0 overflow-hidden">
       <!-- 上部：日付バー -->
       <header class="px-4 py-2.5 flex items-center justify-between bg-base-900 border-b border-base-800 shrink-0">
         <button id="btn-prev-day" type="button" aria-label="前日" class="w-10 h-10 rounded-xl bg-base-850 hover:bg-base-800 active:scale-95 flex items-center justify-center text-slate-300 transition">
@@ -147,22 +151,29 @@
       <!-- 金額＆メモ表示カード -->
       <div class="px-4 pt-3 pb-2 bg-base-950 shrink-0">
         <div class="bg-base-900 border border-base-800 rounded-2xl p-3.5 shadow-inner">
-          <!-- 計算式プレビュー（演算子入力時のみ表示） -->
-          <div class="flex items-center justify-between min-h-[18px] mb-0.5">
-            <span id="selected-cat-badge" class="text-xs font-medium text-accent-400 flex items-center gap-1">
+          <!-- 選択中カテゴリ＆計算式 -->
+          <div class="flex items-center justify-between min-h-[20px] mb-1">
+            <span id="selected-cat-badge" class="text-xs font-semibold text-accent-400 flex items-center gap-1">
               🍽️ 食費
             </span>
             <span id="calc-formula-display" class="text-xs font-mono text-slate-400 truncate max-w-[65%]"></span>
           </div>
 
-          <!-- 金額メイン表示 -->
-          <div class="flex items-baseline justify-end gap-1 my-1">
-            <span class="text-xl font-semibold text-gold-500/80">¥</span>
-            <span id="calc-amount-display" class="text-4xl font-bold tracking-tight text-gold-400 tabular-nums">0</span>
-          </div>
+          <!-- タップで電卓を開く金額表示エリア -->
+          <button id="btn-open-calc" type="button"
+            class="w-full py-2.5 px-3 my-1 rounded-xl bg-base-950/70 border border-base-800 hover:border-gold-500/50 active:scale-[0.99] transition flex items-center justify-between group">
+            <span class="text-xs text-slate-500 group-hover:text-slate-400 flex items-center gap-1">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+              タップして入力
+            </span>
+            <div class="flex items-baseline gap-1">
+              <span class="text-xl font-semibold text-gold-500/80">¥</span>
+              <span id="calc-amount-display" class="text-4xl font-bold tracking-tight text-gold-400 tabular-nums">0</span>
+            </div>
+          </button>
 
           <!-- メモ入力（1行・任意） -->
-          <div class="mt-2 pt-2 border-t border-base-800 flex items-center gap-2">
+          <div class="mt-2.5 pt-2.5 border-t border-base-800 flex items-center gap-2">
             <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
             <input id="input-memo" type="text" placeholder="メモ（例：コンビニ、ランチ）" maxlength="40"
               class="w-full bg-transparent text-sm text-slate-200 placeholder-slate-500 focus:outline-none" />
@@ -170,44 +181,18 @@
         </div>
       </div>
 
-      <!-- カテゴリ選択グリッド（スクロール可能領域） -->
-      <div class="flex-1 overflow-y-auto no-scrollbar px-4 py-1.5">
-        <div id="category-grid" class="grid grid-cols-3 gap-2">
+      <!-- カテゴリ選択グリッド（余白に合わせてスクロール可能） -->
+      <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-2">
+        <div class="text-[11px] font-semibold text-slate-500 mb-2 px-0.5">カテゴリを選択</div>
+        <div id="category-grid" class="grid grid-cols-3 gap-2.5 pb-2">
           <!-- JSで動的生成 -->
         </div>
       </div>
 
-      <!-- 大型電卓キーパッド（親指操作最適化） -->
-      <div class="px-3 pt-2 pb-2 bg-base-900 border-t border-base-800 shrink-0">
-        <div class="grid grid-cols-4 gap-2">
-          <!-- Row 1 -->
-          <button type="button" data-key="7" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">7</button>
-          <button type="button" data-key="8" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">8</button>
-          <button type="button" data-key="9" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">9</button>
-          <button type="button" data-key="BS" aria-label="1文字削除" class="calc-key h-12 rounded-xl bg-base-850 border border-base-700 text-lg font-semibold text-slate-300 flex items-center justify-center">⌫</button>
-
-          <!-- Row 2 -->
-          <button type="button" data-key="4" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">4</button>
-          <button type="button" data-key="5" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">5</button>
-          <button type="button" data-key="6" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">6</button>
-          <button type="button" data-key="+" class="calc-key h-12 rounded-xl bg-accent-500/20 border border-accent-500/40 text-xl font-bold text-accent-400">+</button>
-
-          <!-- Row 3 -->
-          <button type="button" data-key="1" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">1</button>
-          <button type="button" data-key="2" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">2</button>
-          <button type="button" data-key="3" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">3</button>
-          <button type="button" data-key="-" class="calc-key h-12 rounded-xl bg-accent-500/20 border border-accent-500/40 text-xl font-bold text-accent-400">−</button>
-
-          <!-- Row 4 -->
-          <button type="button" data-key="C" class="calc-key h-12 rounded-xl bg-base-850 border border-base-700 text-base font-bold text-rose-400">C</button>
-          <button type="button" data-key="0" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">0</button>
-          <button type="button" data-key="00" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-lg font-semibold text-slate-100">00</button>
-          <button type="button" data-key="=" class="calc-key h-12 rounded-xl bg-accent-500/20 border border-accent-500/40 text-xl font-bold text-accent-400">=</button>
-        </div>
-
-        <!-- 最下部：大型ゴールド「保存」ボタン -->
+      <!-- 画面下部の保存ボタン（タブバーの上に綺麗に固定） -->
+      <div class="px-4 py-3 bg-base-950 border-t border-base-800/80 shrink-0">
         <button id="btn-save-expense" type="button"
-          class="calc-key mt-2 w-full h-12 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-base-950 font-bold text-base tracking-wider shadow-lg shadow-gold-500/20 flex items-center justify-center gap-2">
+          class="calc-key w-full h-12 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-base-950 font-bold text-base tracking-wider shadow-lg shadow-gold-500/20 flex items-center justify-center gap-2">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
           <span>保存する</span>
         </button>
@@ -217,7 +202,7 @@
     <!-- =========================================================
          タブ2: 【履歴】画面
     ========================================================== -->
-    <section id="view-history" class="hidden flex-1 flex flex-col overflow-hidden">
+    <section id="view-history" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden">
       <!-- 月切り替え＆合計バー -->
       <header class="px-4 py-3 bg-base-900 border-b border-base-800 shrink-0">
         <div class="flex items-center justify-between mb-2">
@@ -244,7 +229,7 @@
     <!-- =========================================================
          タブ3: 【集計・設定】画面
     ========================================================== -->
-    <section id="view-summary" class="hidden flex-1 flex flex-col overflow-hidden">
+    <section id="view-summary" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden">
       <!-- 月切り替えバー -->
       <header class="px-4 py-3 bg-base-900 border-b border-base-800 shrink-0">
         <div class="flex items-center justify-between">
@@ -344,9 +329,67 @@
     </nav>
 
     <!-- =========================================================
+         スライドアップ式 自作電卓ドロワー（金額タップ時のみ表示）
+    ========================================================== -->
+    <div id="calc-drawer-backdrop" class="fixed inset-0 z-30 bg-black/60 backdrop-blur-[2px] opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+    <div id="calc-drawer" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-40 bg-base-900 border-t border-base-700 rounded-t-3xl shadow-2xl transform translate-y-full transition-transform duration-250 ease-out drawer-safe-bottom">
+      <!-- ドロワー上部バー（計算式プレビュー＆完了ボタン） -->
+      <div class="px-4 py-3 border-b border-base-800 flex items-center justify-between">
+        <div class="flex flex-col min-w-0 pr-3">
+          <span id="drawer-formula-display" class="text-[11px] font-mono text-slate-400 min-h-[16px] truncate"></span>
+          <div class="flex items-baseline gap-1">
+            <span class="text-sm font-semibold text-gold-500/80">¥</span>
+            <span id="drawer-amount-display" class="text-2xl font-bold text-gold-400 tabular-nums">0</span>
+          </div>
+        </div>
+        <button id="btn-close-calc" type="button"
+          class="px-4 py-2 rounded-xl bg-base-800 hover:bg-base-700 border border-base-700 text-sm font-bold text-accent-400 active:scale-95 transition shrink-0">
+          完了
+        </button>
+      </div>
+
+      <!-- 電卓キーパッド -->
+      <div class="p-3">
+        <div class="grid grid-cols-4 gap-2">
+          <!-- Row 1 -->
+          <button type="button" data-key="7" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">7</button>
+          <button type="button" data-key="8" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">8</button>
+          <button type="button" data-key="9" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">9</button>
+          <button type="button" data-key="BS" aria-label="1文字削除" class="calc-key h-12 rounded-xl bg-base-850 border border-base-700 text-lg font-semibold text-slate-300 flex items-center justify-center">⌫</button>
+
+          <!-- Row 2 -->
+          <button type="button" data-key="4" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">4</button>
+          <button type="button" data-key="5" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">5</button>
+          <button type="button" data-key="6" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">6</button>
+          <button type="button" data-key="+" class="calc-key h-12 rounded-xl bg-accent-500/20 border border-accent-500/40 text-xl font-bold text-accent-400">+</button>
+
+          <!-- Row 3 -->
+          <button type="button" data-key="1" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">1</button>
+          <button type="button" data-key="2" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">2</button>
+          <button type="button" data-key="3" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">3</button>
+          <button type="button" data-key="-" class="calc-key h-12 rounded-xl bg-accent-500/20 border border-accent-500/40 text-xl font-bold text-accent-400">−</button>
+
+          <!-- Row 4 -->
+          <button type="button" data-key="C" class="calc-key h-12 rounded-xl bg-base-850 border border-base-700 text-base font-bold text-rose-400">C</button>
+          <button type="button" data-key="0" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">0</button>
+          <button type="button" data-key="00" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-lg font-semibold text-slate-100">00</button>
+          <button type="button" data-key="=" class="calc-key h-12 rounded-xl bg-accent-500/20 border border-accent-500/40 text-xl font-bold text-accent-400">=</button>
+        </div>
+
+        <!-- 電卓内からも直接保存できるボタン -->
+        <button id="btn-drawer-save" type="button"
+          class="calc-key mt-2.5 w-full h-12 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-base-950 font-bold text-base tracking-wider shadow-lg shadow-gold-500/20 flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          <span>このまま保存する</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- =========================================================
          履歴編集・削除モーダル
     ========================================================== -->
-    <div id="edit-modal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
       <div class="w-full max-w-[400px] bg-base-900 border border-base-700 rounded-2xl p-5 shadow-2xl space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-bold text-slate-100">記録を編集</h3>
@@ -411,7 +454,6 @@
         { name: 'その他', emoji: '📦' }
       ];
 
-      // ダークモードに映える洗練されたグラフカラーパレット
       const CHART_COLORS = [
         '#eab308', '#3b82f6', '#10b981', '#f97316', '#a855f7',
         '#ec4899', '#06b6d4', '#84cc16', '#f43f5e', '#6366f1'
@@ -427,8 +469,9 @@
         selectedDate: formatDateISO(new Date()),
         selectedCategory: DEFAULT_CATEGORIES[0].name,
         calcExpr: '0',
+        isCalcOpen: false,
         viewYear: new Date().getFullYear(),
-        viewMonth: new Date().getMonth() + 1, // 1-12
+        viewMonth: new Date().getMonth() + 1,
         deleteConfirmPending: false
       };
 
@@ -478,10 +521,6 @@
         }
       }
 
-      /**
-       * 起動時のデータ読み込み＆自動相互復元
-       * LocalStorageが空ならIndexedDBから復元、逆も同期する
-       */
       async function loadAllData() {
         let lsExp = null;
         let lsCat = null;
@@ -497,7 +536,6 @@
         const idbExp = await idbGet(LS_EXPENSES_KEY);
         const idbCat = await idbGet(LS_CATEGORIES_KEY);
 
-        // 支出データの復元優先順位（より件数が多い、または存在する方を採用）
         if (Array.isArray(lsExp) && lsExp.length > 0) {
           state.expenses = lsExp;
           if (!Array.isArray(idbExp) || idbExp.length !== lsExp.length) {
@@ -511,7 +549,6 @@
           state.expenses = [];
         }
 
-        // カテゴリデータの復元
         if (Array.isArray(lsCat) && lsCat.length > 0) {
           state.categories = lsCat;
           await idbSet(LS_CATEGORIES_KEY, lsCat);
@@ -575,10 +612,6 @@
         return found ? found.emoji : '📌';
       }
 
-      /**
-       * 安全な加減算パーサー（eval不使用）
-       * 例: "500+380-100" -> 780
-       */
       function evaluateExpression(expr) {
         if (!expr) return 0;
         const cleaned = expr.replace(/[^0-9+-]/g, '');
@@ -589,9 +622,6 @@
         return isNaN(total) ? 0 : total;
       }
 
-      /**
-       * トースト通知表示（alert不使用）
-       */
       function showToast(message, type = 'success') {
         const container = document.getElementById('toast-container');
         const el = document.createElement('div');
@@ -613,8 +643,40 @@
       }
 
       /* =====================================================================
-         5. 電卓＆入力画面ロジック
+         5. スライド式電卓ドロワー＆入力画面ロジック
       ===================================================================== */
+      function openCalcDrawer() {
+        // メモ欄にフォーカスが残っていればキーボードを閉じる
+        document.getElementById('input-memo').blur();
+        state.isCalcOpen = true;
+
+        const backdrop = document.getElementById('calc-drawer-backdrop');
+        const drawer = document.getElementById('calc-drawer');
+
+        backdrop.classList.remove('opacity-0', 'pointer-events-none');
+        backdrop.classList.add('opacity-100');
+        drawer.classList.remove('translate-y-full');
+        drawer.classList.add('translate-y-0');
+        renderCalcDisplay();
+      }
+
+      function closeCalcDrawer() {
+        if (!state.isCalcOpen) return;
+        // 閉じる際に未確定の計算式を確定させる
+        const val = Math.max(0, evaluateExpression(state.calcExpr));
+        state.calcExpr = String(val);
+        renderCalcDisplay();
+
+        state.isCalcOpen = false;
+        const backdrop = document.getElementById('calc-drawer-backdrop');
+        const drawer = document.getElementById('calc-drawer');
+
+        backdrop.classList.add('opacity-0', 'pointer-events-none');
+        backdrop.classList.remove('opacity-100');
+        drawer.classList.add('translate-y-full');
+        drawer.classList.remove('translate-y-0');
+      }
+
       function handleCalcKey(key) {
         let expr = state.calcExpr;
 
@@ -625,11 +687,7 @@
         }
 
         if (key === 'BS') {
-          if (expr.length <= 1) {
-            state.calcExpr = '0';
-          } else {
-            state.calcExpr = expr.slice(0, -1);
-          }
+          state.calcExpr = expr.length <= 1 ? '0' : expr.slice(0, -1);
           renderCalcDisplay();
           return;
         }
@@ -653,14 +711,12 @@
           return;
         }
 
-        // 数字キー (0-9, 00)
-        if (expr.length >= 18) return; // 桁あふれ防止
+        if (expr.length >= 18) return;
         if (expr === '0') {
           state.calcExpr = (key === '00' || key === '0') ? '0' : key;
         } else {
-          // 演算子直後の0重複防止
           const last = expr.slice(-1);
-          if ((last === '+' || last === '-') && (key === '00')) {
+          if ((last === '+' || last === '-') && key === '00') {
             state.calcExpr = expr + '0';
           } else {
             state.calcExpr = expr + key;
@@ -672,16 +728,20 @@
       function renderCalcDisplay() {
         const formulaEl = document.getElementById('calc-formula-display');
         const amountEl = document.getElementById('calc-amount-display');
-        const hasOp = /[+-]/.test(state.calcExpr);
+        const drawerFormulaEl = document.getElementById('drawer-formula-display');
+        const drawerAmountEl = document.getElementById('drawer-amount-display');
 
-        if (hasOp) {
-          formulaEl.textContent = state.calcExpr.replace(/\+/g, ' + ').replace(/-/g, ' - ');
-          const previewVal = Math.max(0, evaluateExpression(state.calcExpr));
-          amountEl.textContent = formatYen(previewVal);
-        } else {
-          formulaEl.textContent = '';
-          amountEl.textContent = formatYen(parseInt(state.calcExpr, 10) || 0);
-        }
+        const hasOp = /[+-]/.test(state.calcExpr);
+        const formattedFormula = hasOp ? state.calcExpr.replace(/\+/g, ' + ').replace(/-/g, ' - ') : '';
+        const numVal = hasOp
+          ? Math.max(0, evaluateExpression(state.calcExpr))
+          : (parseInt(state.calcExpr, 10) || 0);
+        const formattedAmount = formatYen(numVal);
+
+        formulaEl.textContent = formattedFormula;
+        amountEl.textContent = formattedAmount;
+        drawerFormulaEl.textContent = formattedFormula;
+        drawerAmountEl.textContent = formattedAmount;
       }
 
       function renderDateBar() {
@@ -705,8 +765,8 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = isSelected
-            ? 'py-2.5 px-2 rounded-xl bg-gold-500/15 border border-gold-400 text-gold-400 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95'
-            : 'py-2.5 px-2 rounded-xl bg-base-900 border border-base-800 text-slate-300 hover:bg-base-850 font-medium text-xs flex items-center justify-center gap-1.5 transition active:scale-95';
+            ? 'py-3 px-2 rounded-xl bg-gold-500/15 border border-gold-400 text-gold-400 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95'
+            : 'py-3 px-2 rounded-xl bg-base-900 border border-base-800 text-slate-300 hover:bg-base-850 font-medium text-xs flex items-center justify-center gap-1.5 transition active:scale-95';
 
           btn.innerHTML = `<span class="text-base leading-none">${cat.emoji}</span><span class="truncate">${escapeHtml(cat.name)}</span>`;
           btn.addEventListener('click', () => {
@@ -729,6 +789,7 @@
         const amount = evaluateExpression(state.calcExpr);
         if (amount <= 0) {
           showToast('1円以上の金額を入力してください', 'error');
+          if (!state.isCalcOpen) openCalcDrawer();
           return;
         }
 
@@ -746,9 +807,9 @@
         state.expenses.push(newRecord);
         await persistExpenses();
 
-        // 即座にリセットして連続入力可能に
         state.calcExpr = '0';
         memoInput.value = '';
+        if (state.isCalcOpen) closeCalcDrawer();
         renderCalcDisplay();
 
         showToast(`保存しました（¥${formatYen(amount)} / ${newRecord.category}）`, 'success');
@@ -768,8 +829,7 @@
       }
 
       function renderHistory() {
-        const monthLabel = `${state.viewYear}年${state.viewMonth}月`;
-        document.getElementById('hist-month-label').textContent = monthLabel;
+        document.getElementById('hist-month-label').textContent = `${state.viewYear}年${state.viewMonth}月`;
 
         const list = getMonthExpenses(state.viewYear, state.viewMonth);
         const total = list.reduce((sum, item) => sum + item.amount, 0);
@@ -788,7 +848,6 @@
           return;
         }
 
-        // 日付ごとにグルーピング
         const grouped = {};
         list.forEach(item => {
           if (!grouped[item.date]) grouped[item.date] = [];
@@ -801,7 +860,6 @@
 
           const groupEl = document.createElement('div');
           groupEl.className = 'space-y-1.5';
-
           groupEl.innerHTML = `
             <div class="flex items-center justify-between px-1 text-xs text-slate-400">
               <span class="font-semibold">${formatDateJP(dateStr)}</span>
@@ -853,9 +911,8 @@
         const catSelect = document.getElementById('edit-category');
         catSelect.innerHTML = '';
         const catNames = state.categories.map(c => c.name);
-        if (!catNames.includes(item.category)) {
-          catNames.push(item.category);
-        }
+        if (!catNames.includes(item.category)) catNames.push(item.category);
+
         catNames.forEach(name => {
           const opt = document.createElement('option');
           opt.value = name;
@@ -881,7 +938,6 @@
         const total = list.reduce((s, i) => s + i.amount, 0);
         document.getElementById('sum-month-total').textContent = `¥${formatYen(total)}`;
 
-        // カテゴリ別集計
         const map = {};
         list.forEach(item => {
           map[item.category] = (map[item.category] || 0) + item.amount;
@@ -903,7 +959,6 @@
         const radius = 74;
         const circumference = 2 * Math.PI * radius;
 
-        // ベースリング
         const bgCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
         bgCircle.setAttribute('cx', '100');
         bgCircle.setAttribute('cy', '100');
@@ -1017,7 +1072,6 @@
             csvEscape(e.memo || '')
           ].join(','));
 
-        // Excelでの文字化けを防ぐUTF-8 BOM
         const csvContent = '\uFEFF' + [header, ...rows].join('\r\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -1128,14 +1182,12 @@
          9. タブ切り替え＆イベントバインド
       ===================================================================== */
       function switchTab(tabName) {
+        if (state.isCalcOpen) closeCalcDrawer();
         state.activeTab = tabName;
+
         ['input', 'history', 'summary'].forEach(t => {
           const sec = document.getElementById(`view-${t}`);
-          if (t === tabName) {
-            sec.classList.remove('hidden');
-          } else {
-            sec.classList.add('hidden');
-          }
+          sec.classList.toggle('hidden', t !== tabName);
         });
 
         document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -1172,21 +1224,27 @@
           }
         });
 
+        // スライド電卓の開閉
+        document.getElementById('btn-open-calc').addEventListener('click', openCalcDrawer);
+        document.getElementById('btn-close-calc').addEventListener('click', closeCalcDrawer);
+        document.getElementById('calc-drawer-backdrop').addEventListener('click', closeCalcDrawer);
+
         // 電卓キーパッド
         document.querySelectorAll('.calc-key[data-key]').forEach(btn => {
           btn.addEventListener('click', () => handleCalcKey(btn.dataset.key));
         });
 
-        // 保存ボタン
+        // 保存ボタン（メイン画面＆電卓ドロワー内）
         document.getElementById('btn-save-expense').addEventListener('click', saveCurrentExpense);
+        document.getElementById('btn-drawer-save').addEventListener('click', saveCurrentExpense);
 
-        // 月切り替え（履歴・集計共通）
+        // 月切り替え
         document.getElementById('hist-prev-month').addEventListener('click', () => shiftViewMonth(-1));
         document.getElementById('hist-next-month').addEventListener('click', () => shiftViewMonth(1));
         document.getElementById('sum-prev-month').addEventListener('click', () => shiftViewMonth(-1));
         document.getElementById('sum-next-month').addEventListener('click', () => shiftViewMonth(1));
 
-        // 編集モーダル操作
+        // 編集モーダル
         document.getElementById('btn-close-modal').addEventListener('click', closeEditModal);
         document.getElementById('edit-modal').addEventListener('click', (e) => {
           if (e.target.id === 'edit-modal') closeEditModal();
@@ -1214,7 +1272,6 @@
           }
         });
 
-        // 削除ボタン（2段階タップ確認で誤操作防止・confirm不使用）
         document.getElementById('btn-delete-expense').addEventListener('click', async () => {
           const btn = document.getElementById('btn-delete-expense');
           if (!state.deleteConfirmPending) {
