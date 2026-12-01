@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Kakeibo Zero - 最速支出家計簿</title>
+
+  <!-- PWA / iOS ホーム画面追加用メタタグ -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="家計簿Zero" />
+  <meta name="theme-color" content="#0d0f12" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            base: {
+              950: '#0d0f12',
+              900: '#13161c',
+              850: '#161920',
+              800: '#1e222b',
+              700: '#2a303c',
+            },
+            gold: {
+              400: '#eab308',
+              500: '#d4af37',
+              600: '#b89428',
+            },
+            accent: {
+              400: '#60a5fa',
+              500: '#3b82f6',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '"Hiragino Kaku Gothic ProN"', '"Noto Sans JP"', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* iOSセーフエリア・タッチ操作の最適化 */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      background-color: #07080a;
+      color: #f1f5f9;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    input, textarea {
+      user-select: auto;
+      -webkit-user-select: auto;
+    }
+
+    /* アプリ本体の高さ制御（iOSアドレスバー変動対策） */
+    .app-shell {
+      height: 100dvh;
+      padding-top: var(--sat);
+    }
+
+    .safe-bottom {
+      padding-bottom: calc(var(--sab) + 0.5rem);
+    }
+
+    /* スクロールバー非表示（スッキリしたスマホUI） */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 電卓キーの押し心地 */
+    .calc-key {
+      transition: transform 0.06s ease, background-color 0.1s ease;
+    }
+    .calc-key:active {
+      transform: scale(0.94);
+    }
+
+    /* トーストアニメーション */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, -12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-animate {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+
+    /* 日付inputのアイコンをダークモード向けに調整 */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.8);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased">
+
+  <!-- メインコンテナ（PCでは中央430pxスマホ枠、モバイルでは全画面） -->
+  <div id="app" class="app-shell w-full max-w-[430px] mx-auto bg-base-950 flex flex-col relative overflow-hidden sm:border-x sm:border-base-800 shadow-2xl">
+
+    <!-- トースト通知エリア -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-[90%] max-w-[390px] flex flex-col items-center gap-2"></div>
+
+    <!-- =========================================================
+         タブ1: 【入力】画面（初期表示・最速入力特化）
+    ========================================================== -->
+    <section id="view-input" class="flex-1 flex flex-col overflow-hidden">
+      <!-- 上部：日付バー -->
+      <header class="px-4 py-2.5 flex items-center justify-between bg-base-900 border-b border-base-800 shrink-0">
+        <button id="btn-prev-day" type="button" aria-label="前日" class="w-10 h-10 rounded-xl bg-base-850 hover:bg-base-800 active:scale-95 flex items-center justify-center text-slate-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+
+        <label class="relative flex items-center gap-2 px-4 py-2 rounded-xl bg-base-850 border border-base-700/70 cursor-pointer active:scale-95 transition">
+          <span id="input-date-label" class="text-sm font-semibold tracking-wide text-slate-100">2026/12/01 (火)</span>
+          <input id="input-date-picker" type="date" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full" />
+        </label>
+
+        <button id="btn-next-day" type="button" aria-label="翌日" class="w-10 h-10 rounded-xl bg-base-850 hover:bg-base-800 active:scale-95 flex items-center justify-center text-slate-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </header>
+
+      <!-- 金額＆メモ表示カード -->
+      <div class="px-4 pt-3 pb-2 bg-base-950 shrink-0">
+        <div class="bg-base-900 border border-base-800 rounded-2xl p-3.5 shadow-inner">
+          <!-- 計算式プレビュー（演算子入力時のみ表示） -->
+          <div class="flex items-center justify-between min-h-[18px] mb-0.5">
+            <span id="selected-cat-badge" class="text-xs font-medium text-accent-400 flex items-center gap-1">
+              🍽️ 食費
+            </span>
+            <span id="calc-formula-display" class="text-xs font-mono text-slate-400 truncate max-w-[65%]"></span>
+          </div>
+
+          <!-- 金額メイン表示 -->
+          <div class="flex items-baseline justify-end gap-1 my-1">
+            <span class="text-xl font-semibold text-gold-500/80">¥</span>
+            <span id="calc-amount-display" class="text-4xl font-bold tracking-tight text-gold-400 tabular-nums">0</span>
+          </div>
+
+          <!-- メモ入力（1行・任意） -->
+          <div class="mt-2 pt-2 border-t border-base-800 flex items-center gap-2">
+            <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+            <input id="input-memo" type="text" placeholder="メモ（例：コンビニ、ランチ）" maxlength="40"
+              class="w-full bg-transparent text-sm text-slate-200 placeholder-slate-500 focus:outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <!-- カテゴリ選択グリッド（スクロール可能領域） -->
+      <div class="flex-1 overflow-y-auto no-scrollbar px-4 py-1.5">
+        <div id="category-grid" class="grid grid-cols-3 gap-2">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+
+      <!-- 大型電卓キーパッド（親指操作最適化） -->
+      <div class="px-3 pt-2 pb-2 bg-base-900 border-t border-base-800 shrink-0">
+        <div class="grid grid-cols-4 gap-2">
+          <!-- Row 1 -->
+          <button type="button" data-key="7" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">7</button>
+          <button type="button" data-key="8" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">8</button>
+          <button type="button" data-key="9" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">9</button>
+          <button type="button" data-key="BS" aria-label="1文字削除" class="calc-key h-12 rounded-xl bg-base-850 border border-base-700 text-lg font-semibold text-slate-300 flex items-center justify-center">⌫</button>
+
+          <!-- Row 2 -->
+          <button type="button" data-key="4" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">4</button>
+          <button type="button" data-key="5" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">5</button>
+          <button type="button" data-key="6" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">6</button>
+          <button type="button" data-key="+" class="calc-key h-12 rounded-xl bg-accent-500/20 border border-accent-500/40 text-xl font-bold text-accent-400">+</button>
+
+          <!-- Row 3 -->
+          <button type="button" data-key="1" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">1</button>
+          <button type="button" data-key="2" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">2</button>
+          <button type="button" data-key="3" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">3</button>
+          <button type="button" data-key="-" class="calc-key h-12 rounded-xl bg-accent-500/20 border border-accent-500/40 text-xl font-bold text-accent-400">−</button>
+
+          <!-- Row 4 -->
+          <button type="button" data-key="C" class="calc-key h-12 rounded-xl bg-base-850 border border-base-700 text-base font-bold text-rose-400">C</button>
+          <button type="button" data-key="0" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-xl font-semibold text-slate-100">0</button>
+          <button type="button" data-key="00" class="calc-key h-12 rounded-xl bg-base-800 hover:bg-base-700 text-lg font-semibold text-slate-100">00</button>
+          <button type="button" data-key="=" class="calc-key h-12 rounded-xl bg-accent-500/20 border border-accent-500/40 text-xl font-bold text-accent-400">=</button>
+        </div>
+
+        <!-- 最下部：大型ゴールド「保存」ボタン -->
+        <button id="btn-save-expense" type="button"
+          class="calc-key mt-2 w-full h-12 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-base-950 font-bold text-base tracking-wider shadow-lg shadow-gold-500/20 flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          <span>保存する</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         タブ2: 【履歴】画面
+    ========================================================== -->
+    <section id="view-history" class="hidden flex-1 flex flex-col overflow-hidden">
+      <!-- 月切り替え＆合計バー -->
+      <header class="px-4 py-3 bg-base-900 border-b border-base-800 shrink-0">
+        <div class="flex items-center justify-between mb-2">
+          <button id="hist-prev-month" type="button" class="w-9 h-9 rounded-xl bg-base-850 hover:bg-base-800 flex items-center justify-center text-slate-300">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <h2 id="hist-month-label" class="text-base font-bold tracking-wide text-slate-100">2026年12月</h2>
+          <button id="hist-next-month" type="button" class="w-9 h-9 rounded-xl bg-base-850 hover:bg-base-800 flex items-center justify-center text-slate-300">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+        <div class="flex items-baseline justify-between px-1">
+          <span class="text-xs text-slate-400">月間支出合計</span>
+          <span id="hist-month-total" class="text-xl font-bold text-gold-400 tabular-nums">¥0</span>
+        </div>
+      </header>
+
+      <!-- 履歴リスト -->
+      <div id="history-list" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-4">
+        <!-- JSで動的生成 -->
+      </div>
+    </section>
+
+    <!-- =========================================================
+         タブ3: 【集計・設定】画面
+    ========================================================== -->
+    <section id="view-summary" class="hidden flex-1 flex flex-col overflow-hidden">
+      <!-- 月切り替えバー -->
+      <header class="px-4 py-3 bg-base-900 border-b border-base-800 shrink-0">
+        <div class="flex items-center justify-between">
+          <button id="sum-prev-month" type="button" class="w-9 h-9 rounded-xl bg-base-850 hover:bg-base-800 flex items-center justify-center text-slate-300">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <h2 id="sum-month-label" class="text-base font-bold tracking-wide text-slate-100">2026年12月</h2>
+          <button id="sum-next-month" type="button" class="w-9 h-9 rounded-xl bg-base-850 hover:bg-base-800 flex items-center justify-center text-slate-300">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- スクロール可能な集計・設定コンテンツ -->
+      <div class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-5">
+        <!-- ドーナツグラフカード -->
+        <div class="bg-base-900 border border-base-800 rounded-2xl p-5 flex flex-col items-center">
+          <div class="relative w-52 h-52 flex items-center justify-center">
+            <svg id="donut-chart" viewBox="0 0 200 200" class="w-full h-full -rotate-90"></svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span class="text-xs text-slate-400">支出合計</span>
+              <span id="sum-month-total" class="text-2xl font-bold text-gold-400 tabular-nums mt-0.5">¥0</span>
+            </div>
+          </div>
+
+          <!-- カテゴリ別内訳リスト -->
+          <div id="summary-breakdown" class="w-full mt-5 space-y-2.5">
+            <!-- JSで動的生成 -->
+          </div>
+        </div>
+
+        <!-- カテゴリ管理セクション -->
+        <div class="bg-base-900 border border-base-800 rounded-2xl p-4">
+          <h3 class="text-sm font-bold text-slate-200 mb-3 flex items-center gap-2">
+            <span>🏷️</span> カテゴリ管理
+          </h3>
+          <!-- 新規追加フォーム -->
+          <div class="flex gap-2 mb-3">
+            <input id="new-cat-emoji" type="text" placeholder="🍔" maxlength="2"
+              class="w-12 text-center bg-base-850 border border-base-700 rounded-xl py-2 text-base focus:outline-none focus:border-gold-500" />
+            <input id="new-cat-name" type="text" placeholder="カテゴリ名" maxlength="10"
+              class="flex-1 bg-base-850 border border-base-700 rounded-xl px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-gold-500" />
+            <button id="btn-add-category" type="button"
+              class="px-4 py-2 rounded-xl bg-accent-500 hover:bg-accent-400 text-white text-sm font-semibold active:scale-95 transition">
+              追加
+            </button>
+          </div>
+          <!-- 登録済みカテゴリ一覧 -->
+          <div id="manage-category-list" class="flex flex-wrap gap-2">
+            <!-- JSで動的生成 -->
+          </div>
+        </div>
+
+        <!-- データ管理（CSV書き出し・読み込み） -->
+        <div class="bg-base-900 border border-base-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+              <span>💾</span> バックアップ・復元
+            </h3>
+            <span id="storage-status-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">二重保存OK</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            データは端末内の2箇所（LocalStorage / IndexedDB）に自動保存されます。機種変更や万が一の備えにCSV書き出しをご活用ください。
+          </p>
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button id="btn-export-csv" type="button"
+              class="py-2.5 px-3 rounded-xl bg-base-800 hover:bg-base-700 border border-base-700 text-xs font-semibold text-gold-400 flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              CSV書き出し
+            </button>
+            <label class="py-2.5 px-3 rounded-xl bg-base-800 hover:bg-base-700 border border-base-700 text-xs font-semibold text-accent-400 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              CSV読み込み
+              <input id="input-import-csv" type="file" accept=".csv,text/csv" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         下部固定タブバー（3画面切り替え）
+    ========================================================== -->
+    <nav class="bg-base-900 border-t border-base-800 px-2 pt-1.5 safe-bottom shrink-0 grid grid-cols-3 gap-1">
+      <button type="button" data-tab="input" class="tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition text-gold-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+        <span class="text-[11px] font-semibold mt-0.5">入力</span>
+      </button>
+      <button type="button" data-tab="history" class="tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition text-slate-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+        <span class="text-[11px] font-semibold mt-0.5">履歴</span>
+      </button>
+      <button type="button" data-tab="summary" class="tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition text-slate-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+        <span class="text-[11px] font-semibold mt-0.5">集計</span>
+      </button>
+    </nav>
+
+    <!-- =========================================================
+         履歴編集・削除モーダル
+    ========================================================== -->
+    <div id="edit-modal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+      <div class="w-full max-w-[400px] bg-base-900 border border-base-700 rounded-2xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-100">記録を編集</h3>
+          <button id="btn-close-modal" type="button" class="w-8 h-8 rounded-lg bg-base-800 text-slate-400 flex items-center justify-center">✕</button>
+        </div>
+
+        <input type="hidden" id="edit-id" />
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">日付</label>
+            <input id="edit-date" type="date" class="w-full bg-base-850 border border-base-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-gold-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">金額（円）</label>
+            <input id="edit-amount" type="number" inputmode="numeric" min="1" class="w-full bg-base-850 border border-base-700 rounded-xl px-3 py-2.5 text-base font-bold text-gold-400 focus:outline-none focus:border-gold-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">カテゴリ</label>
+            <select id="edit-category" class="w-full bg-base-850 border border-base-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-gold-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">メモ</label>
+            <input id="edit-memo" type="text" maxlength="40" placeholder="メモ（任意）" class="w-full bg-base-850 border border-base-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-gold-500" />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-2">
+          <button id="btn-delete-expense" type="button" class="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-sm font-semibold active:scale-95 transition">
+            削除
+          </button>
+          <button id="btn-update-expense" type="button" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-base-950 text-sm font-bold active:scale-95 transition">
+            変更を保存
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+         1. 定数・デフォルト設定
+      ===================================================================== */
+      const LS_EXPENSES_KEY = 'kakeibo_zero_expenses_v1';
+      const LS_CATEGORIES_KEY = 'kakeibo_zero_categories_v1';
+      const IDB_NAME = 'KakeiboZeroDB';
+      const IDB_STORE = 'kv_store';
+
+      const DEFAULT_CATEGORIES = [
+        { name: '食費', emoji: '🍽️' },
+        { name: '日用品', emoji: '🧻' },
+        { name: '交通費', emoji: '🚃' },
+        { name: '趣味・娯楽', emoji: '🎮' },
+        { name: '交際費', emoji: '🍻' },
+        { name: '通信・光熱費', emoji: '⚡' },
+        { name: '医療・健康', emoji: '💊' },
+        { name: '衣服・美容', emoji: '👕' },
+        { name: 'その他', emoji: '📦' }
+      ];
+
+      // ダークモードに映える洗練されたグラフカラーパレット
+      const CHART_COLORS = [
+        '#eab308', '#3b82f6', '#10b981', '#f97316', '#a855f7',
+        '#ec4899', '#06b6d4', '#84cc16', '#f43f5e', '#6366f1'
+      ];
+
+      /* =====================================================================
+         2. アプリケーション状態 (State)
+      ===================================================================== */
+      const state = {
+        activeTab: 'input',
+        expenses: [],
+        categories: [...DEFAULT_CATEGORIES],
+        selectedDate: formatDateISO(new Date()),
+        selectedCategory: DEFAULT_CATEGORIES[0].name,
+        calcExpr: '0',
+        viewYear: new Date().getFullYear(),
+        viewMonth: new Date().getMonth() + 1, // 1-12
+        deleteConfirmPending: false
+      };
+
+      /* =====================================================================
+         3. 二重永続化レイヤー (LocalStorage + IndexedDB)
+      ===================================================================== */
+      function openIDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('IndexedDB unsupported'));
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function idbGet(key) {
+        try {
+          const db = await openIDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(key);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+        } catch {
+          return null;
+        }
+      }
+
+      async function idbSet(key, val) {
+        try {
+          const db = await openIDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(val, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch {
+          return false;
+        }
+      }
+
+      /**
+       * 起動時のデータ読み込み＆自動相互復元
+       * LocalStorageが空ならIndexedDBから復元、逆も同期する
+       */
+      async function loadAllData() {
+        let lsExp = null;
+        let lsCat = null;
+        try {
+          const rawExp = localStorage.getItem(LS_EXPENSES_KEY);
+          if (rawExp) lsExp = JSON.parse(rawExp);
+          const rawCat = localStorage.getItem(LS_CATEGORIES_KEY);
+          if (rawCat) lsCat = JSON.parse(rawCat);
+        } catch (e) {
+          console.warn('LocalStorage read error:', e);
+        }
+
+        const idbExp = await idbGet(LS_EXPENSES_KEY);
+        const idbCat = await idbGet(LS_CATEGORIES_KEY);
+
+        // 支出データの復元優先順位（より件数が多い、または存在する方を採用）
+        if (Array.isArray(lsExp) && lsExp.length > 0) {
+          state.expenses = lsExp;
+          if (!Array.isArray(idbExp) || idbExp.length !== lsExp.length) {
+            await idbSet(LS_EXPENSES_KEY, lsExp);
+          }
+        } else if (Array.isArray(idbExp) && idbExp.length > 0) {
+          state.expenses = idbExp;
+          try { localStorage.setItem(LS_EXPENSES_KEY, JSON.stringify(idbExp)); } catch {}
+          showToast('バックアップ領域からデータを自動復元しました', 'info');
+        } else {
+          state.expenses = [];
+        }
+
+        // カテゴリデータの復元
+        if (Array.isArray(lsCat) && lsCat.length > 0) {
+          state.categories = lsCat;
+          await idbSet(LS_CATEGORIES_KEY, lsCat);
+        } else if (Array.isArray(idbCat) && idbCat.length > 0) {
+          state.categories = idbCat;
+          try { localStorage.setItem(LS_CATEGORIES_KEY, JSON.stringify(idbCat)); } catch {}
+        } else {
+          state.categories = [...DEFAULT_CATEGORIES];
+        }
+
+        if (!state.categories.some(c => c.name === state.selectedCategory)) {
+          state.selectedCategory = state.categories[0]?.name || 'その他';
+        }
+      }
+
+      async function persistExpenses() {
+        try {
+          localStorage.setItem(LS_EXPENSES_KEY, JSON.stringify(state.expenses));
+        } catch (e) {
+          console.warn('LocalStorage write error:', e);
+        }
+        await idbSet(LS_EXPENSES_KEY, state.expenses);
+      }
+
+      async function persistCategories() {
+        try {
+          localStorage.setItem(LS_CATEGORIES_KEY, JSON.stringify(state.categories));
+        } catch (e) {
+          console.warn('LocalStorage write error:', e);
+        }
+        await idbSet(LS_CATEGORIES_KEY, state.categories);
+      }
+
+      /* =====================================================================
+         4. ユーティリティ関数
+      ===================================================================== */
+      function formatDateISO(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function formatDateJP(isoStr) {
+        const [y, m, d] = isoStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const days = ['日', '月', '火', '水', '木', '金', '土'];
+        return `${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')} (${days[dt.getDay()]})`;
+      }
+
+      function formatYen(num) {
+        return Number(num || 0).toLocaleString('ja-JP');
+      }
+
+      function generateId() {
+        return 'exp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function getCategoryEmoji(catName) {
+        const found = state.categories.find(c => c.name === catName);
+        return found ? found.emoji : '📌';
+      }
+
+      /**
+       * 安全な加減算パーサー（eval不使用）
+       * 例: "500+380-100" -> 780
+       */
+      function evaluateExpression(expr) {
+        if (!expr) return 0;
+        const cleaned = expr.replace(/[^0-9+-]/g, '');
+        if (!cleaned) return 0;
+        const tokens = cleaned.match(/[+-]?[0-9]+/g);
+        if (!tokens) return 0;
+        const total = tokens.reduce((acc, tok) => acc + parseInt(tok, 10), 0);
+        return isNaN(total) ? 0 : total;
+      }
+
+      /**
+       * トースト通知表示（alert不使用）
+       */
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const colorClass = type === 'error'
+          ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+          : type === 'info'
+          ? 'bg-slate-900/95 border-accent-500/50 text-accent-300'
+          : 'bg-base-900/95 border-gold-500/60 text-gold-400';
+
+        el.className = `toast-animate px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur-md ${colorClass}`;
+        el.textContent = message;
+        container.appendChild(el);
+
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 250);
+        }, 2000);
+      }
+
+      /* =====================================================================
+         5. 電卓＆入力画面ロジック
+      ===================================================================== */
+      function handleCalcKey(key) {
+        let expr = state.calcExpr;
+
+        if (key === 'C') {
+          state.calcExpr = '0';
+          renderCalcDisplay();
+          return;
+        }
+
+        if (key === 'BS') {
+          if (expr.length <= 1) {
+            state.calcExpr = '0';
+          } else {
+            state.calcExpr = expr.slice(0, -1);
+          }
+          renderCalcDisplay();
+          return;
+        }
+
+        if (key === '=') {
+          const val = Math.max(0, evaluateExpression(expr));
+          state.calcExpr = String(val);
+          renderCalcDisplay();
+          return;
+        }
+
+        if (key === '+' || key === '-') {
+          if (expr === '0') return;
+          const last = expr.slice(-1);
+          if (last === '+' || last === '-') {
+            state.calcExpr = expr.slice(0, -1) + key;
+          } else {
+            state.calcExpr = expr + key;
+          }
+          renderCalcDisplay();
+          return;
+        }
+
+        // 数字キー (0-9, 00)
+        if (expr.length >= 18) return; // 桁あふれ防止
+        if (expr === '0') {
+          state.calcExpr = (key === '00' || key === '0') ? '0' : key;
+        } else {
+          // 演算子直後の0重複防止
+          const last = expr.slice(-1);
+          if ((last === '+' || last === '-') && (key === '00')) {
+            state.calcExpr = expr + '0';
+          } else {
+            state.calcExpr = expr + key;
+          }
+        }
+        renderCalcDisplay();
+      }
+
+      function renderCalcDisplay() {
+        const formulaEl = document.getElementById('calc-formula-display');
+        const amountEl = document.getElementById('calc-amount-display');
+        const hasOp = /[+-]/.test(state.calcExpr);
+
+        if (hasOp) {
+          formulaEl.textContent = state.calcExpr.replace(/\+/g, ' + ').replace(/-/g, ' - ');
+          const previewVal = Math.max(0, evaluateExpression(state.calcExpr));
+          amountEl.textContent = formatYen(previewVal);
+        } else {
+          formulaEl.textContent = '';
+          amountEl.textContent = formatYen(parseInt(state.calcExpr, 10) || 0);
+        }
+      }
+
+      function renderDateBar() {
+        document.getElementById('input-date-label').textContent = formatDateJP(state.selectedDate);
+        document.getElementById('input-date-picker').value = state.selectedDate;
+      }
+
+      function shiftSelectedDate(deltaDays) {
+        const [y, m, d] = state.selectedDate.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + deltaDays);
+        state.selectedDate = formatDateISO(dt);
+        renderDateBar();
+      }
+
+      function renderCategoryGrid() {
+        const grid = document.getElementById('category-grid');
+        grid.innerHTML = '';
+
+        state.categories.forEach(cat => {
+          const isSelected = cat.name === state.selectedCategory;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = isSelected
+            ? 'py-2.5 px-2 rounded-xl bg-gold-500/15 border border-gold-400 text-gold-400 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95'
+            : 'py-2.5 px-2 rounded-xl bg-base-900 border border-base-800 text-slate-300 hover:bg-base-850 font-medium text-xs flex items-center justify-center gap-1.5 transition active:scale-95';
+
+          btn.innerHTML = `<span class="text-base leading-none">${cat.emoji}</span><span class="truncate">${escapeHtml(cat.name)}</span>`;
+          btn.addEventListener('click', () => {
+            state.selectedCategory = cat.name;
+            renderCategoryGrid();
+            updateSelectedCatBadge();
+          });
+          grid.appendChild(btn);
+        });
+
+        updateSelectedCatBadge();
+      }
+
+      function updateSelectedCatBadge() {
+        const badge = document.getElementById('selected-cat-badge');
+        badge.textContent = `${getCategoryEmoji(state.selectedCategory)} ${state.selectedCategory}`;
+      }
+
+      async function saveCurrentExpense() {
+        const amount = evaluateExpression(state.calcExpr);
+        if (amount <= 0) {
+          showToast('1円以上の金額を入力してください', 'error');
+          return;
+        }
+
+        const memoInput = document.getElementById('input-memo');
+        const memo = memoInput.value.trim();
+
+        const newRecord = {
+          id: generateId(),
+          date: state.selectedDate,
+          amount: amount,
+          category: state.selectedCategory,
+          memo: memo
+        };
+
+        state.expenses.push(newRecord);
+        await persistExpenses();
+
+        // 即座にリセットして連続入力可能に
+        state.calcExpr = '0';
+        memoInput.value = '';
+        renderCalcDisplay();
+
+        showToast(`保存しました（¥${formatYen(amount)} / ${newRecord.category}）`, 'success');
+      }
+
+      /* =====================================================================
+         6. 履歴画面＆編集モーダルロジック
+      ===================================================================== */
+      function getMonthExpenses(year, month) {
+        const prefix = `${year}-${String(month).padStart(2, '0')}`;
+        return state.expenses
+          .filter(e => e.date && e.date.startsWith(prefix))
+          .sort((a, b) => {
+            if (a.date !== b.date) return b.date.localeCompare(a.date);
+            return b.id.localeCompare(a.id);
+          });
+      }
+
+      function renderHistory() {
+        const monthLabel = `${state.viewYear}年${state.viewMonth}月`;
+        document.getElementById('hist-month-label').textContent = monthLabel;
+
+        const list = getMonthExpenses(state.viewYear, state.viewMonth);
+        const total = list.reduce((sum, item) => sum + item.amount, 0);
+        document.getElementById('hist-month-total').textContent = `¥${formatYen(total)}`;
+
+        const container = document.getElementById('history-list');
+        container.innerHTML = '';
+
+        if (list.length === 0) {
+          container.innerHTML = `
+            <div class="py-16 text-center text-slate-500">
+              <div class="text-3xl mb-2">📝</div>
+              <p class="text-sm">この月の記録はまだありません</p>
+            </div>
+          `;
+          return;
+        }
+
+        // 日付ごとにグルーピング
+        const grouped = {};
+        list.forEach(item => {
+          if (!grouped[item.date]) grouped[item.date] = [];
+          grouped[item.date].push(item);
+        });
+
+        Object.keys(grouped).sort((a, b) => b.localeCompare(a)).forEach(dateStr => {
+          const items = grouped[dateStr];
+          const dayTotal = items.reduce((s, i) => s + i.amount, 0);
+
+          const groupEl = document.createElement('div');
+          groupEl.className = 'space-y-1.5';
+
+          groupEl.innerHTML = `
+            <div class="flex items-center justify-between px-1 text-xs text-slate-400">
+              <span class="font-semibold">${formatDateJP(dateStr)}</span>
+              <span class="tabular-nums">¥${formatYen(dayTotal)}</span>
+            </div>
+          `;
+
+          const card = document.createElement('div');
+          card.className = 'bg-base-900 border border-base-800 rounded-2xl divide-y divide-base-800 overflow-hidden';
+
+          items.forEach(item => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'w-full px-3.5 py-3 flex items-center justify-between hover:bg-base-850 active:bg-base-800 transition text-left';
+            row.innerHTML = `
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-base-850 border border-base-800 flex items-center justify-center text-lg shrink-0">
+                  ${getCategoryEmoji(item.category)}
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-slate-100 truncate">${escapeHtml(item.category)}</div>
+                  ${item.memo ? `<div class="text-xs text-slate-400 truncate mt-0.5">${escapeHtml(item.memo)}</div>` : ''}
+                </div>
+              </div>
+              <div class="text-base font-bold text-gold-400 tabular-nums shrink-0 ml-3">
+                ¥${formatYen(item.amount)}
+              </div>
+            `;
+            row.addEventListener('click', () => openEditModal(item));
+            card.appendChild(row);
+          });
+
+          groupEl.appendChild(card);
+          container.appendChild(groupEl);
+        });
+      }
+
+      function openEditModal(item) {
+        state.deleteConfirmPending = false;
+        const delBtn = document.getElementById('btn-delete-expense');
+        delBtn.textContent = '削除';
+        delBtn.className = 'px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-sm font-semibold active:scale-95 transition';
+
+        document.getElementById('edit-id').value = item.id;
+        document.getElementById('edit-date').value = item.date;
+        document.getElementById('edit-amount').value = item.amount;
+        document.getElementById('edit-memo').value = item.memo || '';
+
+        const catSelect = document.getElementById('edit-category');
+        catSelect.innerHTML = '';
+        const catNames = state.categories.map(c => c.name);
+        if (!catNames.includes(item.category)) {
+          catNames.push(item.category);
+        }
+        catNames.forEach(name => {
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = `${getCategoryEmoji(name)} ${name}`;
+          if (name === item.category) opt.selected = true;
+          catSelect.appendChild(opt);
+        });
+
+        document.getElementById('edit-modal').classList.remove('hidden');
+      }
+
+      function closeEditModal() {
+        document.getElementById('edit-modal').classList.add('hidden');
+      }
+
+      /* =====================================================================
+         7. 集計画面（SVGドーナツグラフ＆カテゴリ管理＆CSV）
+      ===================================================================== */
+      function renderSummary() {
+        document.getElementById('sum-month-label').textContent = `${state.viewYear}年${state.viewMonth}月`;
+
+        const list = getMonthExpenses(state.viewYear, state.viewMonth);
+        const total = list.reduce((s, i) => s + i.amount, 0);
+        document.getElementById('sum-month-total').textContent = `¥${formatYen(total)}`;
+
+        // カテゴリ別集計
+        const map = {};
+        list.forEach(item => {
+          map[item.category] = (map[item.category] || 0) + item.amount;
+        });
+
+        const sorted = Object.entries(map)
+          .map(([category, amount]) => ({ category, amount }))
+          .sort((a, b) => b.amount - a.amount);
+
+        renderDonutChart(sorted, total);
+        renderBreakdownList(sorted, total);
+        renderManageCategories();
+      }
+
+      function renderDonutChart(sorted, total) {
+        const svg = document.getElementById('donut-chart');
+        svg.innerHTML = '';
+
+        const radius = 74;
+        const circumference = 2 * Math.PI * radius;
+
+        // ベースリング
+        const bgCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        bgCircle.setAttribute('cx', '100');
+        bgCircle.setAttribute('cy', '100');
+        bgCircle.setAttribute('r', String(radius));
+        bgCircle.setAttribute('fill', 'none');
+        bgCircle.setAttribute('stroke', '#1e222b');
+        bgCircle.setAttribute('stroke-width', '24');
+        svg.appendChild(bgCircle);
+
+        if (total <= 0) return;
+
+        let offset = 0;
+        sorted.forEach((item, idx) => {
+          const ratio = item.amount / total;
+          const segLen = ratio * circumference;
+          const color = CHART_COLORS[idx % CHART_COLORS.length];
+
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('cx', '100');
+          circle.setAttribute('cy', '100');
+          circle.setAttribute('r', String(radius));
+          circle.setAttribute('fill', 'none');
+          circle.setAttribute('stroke', color);
+          circle.setAttribute('stroke-width', '24');
+          circle.setAttribute('stroke-dasharray', `${Math.max(0, segLen - 1.5)} ${circumference}`);
+          circle.setAttribute('stroke-dashoffset', String(-offset));
+          svg.appendChild(circle);
+
+          offset += segLen;
+        });
+      }
+
+      function renderBreakdownList(sorted, total) {
+        const container = document.getElementById('summary-breakdown');
+        container.innerHTML = '';
+
+        if (sorted.length === 0) {
+          container.innerHTML = `<p class="text-center text-xs text-slate-500 py-2">データがありません</p>`;
+          return;
+        }
+
+        sorted.forEach((item, idx) => {
+          const pct = ((item.amount / total) * 100).toFixed(1);
+          const color = CHART_COLORS[idx % CHART_COLORS.length];
+
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between text-sm';
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${color}"></span>
+              <span class="text-slate-200 truncate">${getCategoryEmoji(item.category)} ${escapeHtml(item.category)}</span>
+            </div>
+            <div class="flex items-baseline gap-2.5 shrink-0 ml-2">
+              <span class="text-xs text-slate-400 tabular-nums w-11 text-right">${pct}%</span>
+              <span class="font-bold text-slate-100 tabular-nums">¥${formatYen(item.amount)}</span>
+            </div>
+          `;
+          container.appendChild(row);
+        });
+      }
+
+      function renderManageCategories() {
+        const list = document.getElementById('manage-category-list');
+        list.innerHTML = '';
+
+        state.categories.forEach((cat, idx) => {
+          const chip = document.createElement('div');
+          chip.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-base-850 border border-base-700 text-xs text-slate-200';
+          chip.innerHTML = `
+            <span>${cat.emoji} ${escapeHtml(cat.name)}</span>
+            <button type="button" aria-label="削除" class="text-slate-500 hover:text-rose-400 ml-1 font-bold">×</button>
+          `;
+
+          chip.querySelector('button').addEventListener('click', async () => {
+            if (state.categories.length <= 1) {
+              showToast('カテゴリは最低1つ必要です', 'error');
+              return;
+            }
+            state.categories.splice(idx, 1);
+            if (!state.categories.some(c => c.name === state.selectedCategory)) {
+              state.selectedCategory = state.categories[0].name;
+            }
+            await persistCategories();
+            renderCategoryGrid();
+            renderManageCategories();
+            showToast(`「${cat.name}」を削除しました`, 'info');
+          });
+
+          list.appendChild(chip);
+        });
+      }
+
+      /* =====================================================================
+         8. CSV書き出し（UTF-8 BOM付き）＆ 読み込み（復元・マージ）
+      ===================================================================== */
+      function exportCSV() {
+        if (state.expenses.length === 0) {
+          showToast('書き出すデータがありません', 'error');
+          return;
+        }
+
+        const header = 'id,date,amount,category,memo';
+        const rows = state.expenses
+          .slice()
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .map(e => [
+            csvEscape(e.id),
+            csvEscape(e.date),
+            e.amount,
+            csvEscape(e.category),
+            csvEscape(e.memo || '')
+          ].join(','));
+
+        // Excelでの文字化けを防ぐUTF-8 BOM
+        const csvContent = '\uFEFF' + [header, ...rows].join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kakeibo_backup_${formatDateISO(new Date())}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast(`${state.expenses.length}件のデータをCSV書き出ししました`, 'success');
+      }
+
+      function csvEscape(str) {
+        const s = String(str ?? '');
+        if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+          return `"${s.replace(/"/g, '""')}"`;
+        }
+        return s;
+      }
+
+      function parseCSVLine(line) {
+        const result = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (inQuotes) {
+            if (ch === '"' && line[i + 1] === '"') {
+              cur += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              cur += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ',') {
+              result.push(cur);
+              cur = '';
+            } else {
+              cur += ch;
+            }
+          }
+        }
+        result.push(cur);
+        return result;
+      }
+
+      async function importCSV(file) {
+        try {
+          const text = await file.text();
+          const cleaned = text.replace(/^\uFEFF/, '').trim();
+          const lines = cleaned.split(/\r?\n/);
+          if (lines.length < 2) {
+            showToast('有効なデータが見つかりません', 'error');
+            return;
+          }
+
+          const existingIds = new Set(state.expenses.map(e => e.id));
+          let addedCount = 0;
+
+          for (let i = 1; i < lines.length; i++) {
+            const cols = parseCSVLine(lines[i]);
+            if (cols.length < 4) continue;
+
+            const id = cols[0].trim() || generateId();
+            const date = cols[1].trim();
+            const amount = parseInt(cols[2].trim(), 10);
+            const category = cols[3].trim() || 'その他';
+            const memo = (cols[4] || '').trim();
+
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(amount) || amount <= 0) continue;
+
+            if (!existingIds.has(id)) {
+              state.expenses.push({ id, date, amount, category, memo });
+              existingIds.add(id);
+              addedCount++;
+            }
+          }
+
+          if (addedCount > 0) {
+            await persistExpenses();
+            renderSummary();
+            showToast(`${addedCount}件のデータを復元しました`, 'success');
+          } else {
+            showToast('新しく追加されるデータはありませんでした', 'info');
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('CSVの読み込みに失敗しました', 'error');
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /* =====================================================================
+         9. タブ切り替え＆イベントバインド
+      ===================================================================== */
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        ['input', 'history', 'summary'].forEach(t => {
+          const sec = document.getElementById(`view-${t}`);
+          if (t === tabName) {
+            sec.classList.remove('hidden');
+          } else {
+            sec.classList.add('hidden');
+          }
+        });
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isCurrent = btn.dataset.tab === tabName;
+          btn.classList.toggle('text-gold-400', isCurrent);
+          btn.classList.toggle('text-slate-400', !isCurrent);
+        });
+
+        if (tabName === 'history') renderHistory();
+        if (tabName === 'summary') renderSummary();
+      }
+
+      function shiftViewMonth(delta) {
+        const dt = new Date(state.viewYear, state.viewMonth - 1 + delta, 1);
+        state.viewYear = dt.getFullYear();
+        state.viewMonth = dt.getMonth() + 1;
+        if (state.activeTab === 'history') renderHistory();
+        if (state.activeTab === 'summary') renderSummary();
+      }
+
+      function bindEvents() {
+        // 下部タブ切り替え
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // 日付操作
+        document.getElementById('btn-prev-day').addEventListener('click', () => shiftSelectedDate(-1));
+        document.getElementById('btn-next-day').addEventListener('click', () => shiftSelectedDate(1));
+        document.getElementById('input-date-picker').addEventListener('change', (e) => {
+          if (e.target.value) {
+            state.selectedDate = e.target.value;
+            renderDateBar();
+          }
+        });
+
+        // 電卓キーパッド
+        document.querySelectorAll('.calc-key[data-key]').forEach(btn => {
+          btn.addEventListener('click', () => handleCalcKey(btn.dataset.key));
+        });
+
+        // 保存ボタン
+        document.getElementById('btn-save-expense').addEventListener('click', saveCurrentExpense);
+
+        // 月切り替え（履歴・集計共通）
+        document.getElementById('hist-prev-month').addEventListener('click', () => shiftViewMonth(-1));
+        document.getElementById('hist-next-month').addEventListener('click', () => shiftViewMonth(1));
+        document.getElementById('sum-prev-month').addEventListener('click', () => shiftViewMonth(-1));
+        document.getElementById('sum-next-month').addEventListener('click', () => shiftViewMonth(1));
+
+        // 編集モーダル操作
+        document.getElementById('btn-close-modal').addEventListener('click', closeEditModal);
+        document.getElementById('edit-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'edit-modal') closeEditModal();
+        });
+
+        document.getElementById('btn-update-expense').addEventListener('click', async () => {
+          const id = document.getElementById('edit-id').value;
+          const date = document.getElementById('edit-date').value;
+          const amount = parseInt(document.getElementById('edit-amount').value, 10);
+          const category = document.getElementById('edit-category').value;
+          const memo = document.getElementById('edit-memo').value.trim();
+
+          if (!date || isNaN(amount) || amount <= 0) {
+            showToast('日付と正しい金額を入力してください', 'error');
+            return;
+          }
+
+          const idx = state.expenses.findIndex(e => e.id === id);
+          if (idx !== -1) {
+            state.expenses[idx] = { id, date, amount, category, memo };
+            await persistExpenses();
+            closeEditModal();
+            renderHistory();
+            showToast('記録を更新しました', 'success');
+          }
+        });
+
+        // 削除ボタン（2段階タップ確認で誤操作防止・confirm不使用）
+        document.getElementById('btn-delete-expense').addEventListener('click', async () => {
+          const btn = document.getElementById('btn-delete-expense');
+          if (!state.deleteConfirmPending) {
+            state.deleteConfirmPending = true;
+            btn.textContent = '本当に削除？';
+            btn.className = 'px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold active:scale-95 transition';
+            return;
+          }
+          const id = document.getElementById('edit-id').value;
+          state.expenses = state.expenses.filter(e => e.id !== id);
+          await persistExpenses();
+          closeEditModal();
+          renderHistory();
+          showToast('記録を削除しました', 'info');
+        });
+
+        // カテゴリ追加
+        document.getElementById('btn-add-category').addEventListener('click', async () => {
+          const emojiEl = document.getElementById('new-cat-emoji');
+          const nameEl = document.getElementById('new-cat-name');
+          const emoji = emojiEl.value.trim() || '📌';
+          const name = nameEl.value.trim();
+
+          if (!name) {
+            showToast('カテゴリ名を入力してください', 'error');
+            return;
+          }
+          if (state.categories.some(c => c.name === name)) {
+            showToast('同じ名前のカテゴリが既にあります', 'error');
+            return;
+          }
+
+          state.categories.push({ name, emoji });
+          await persistCategories();
+          emojiEl.value = '';
+          nameEl.value = '';
+          renderCategoryGrid();
+          renderManageCategories();
+          showToast(`「${emoji} ${name}」を追加しました`, 'success');
+        });
+
+        // CSV書き出し・読み込み
+        document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+        document.getElementById('input-import-csv').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            await importCSV(file);
+            e.target.value = '';
+          }
+        });
+      }
+
+      /* =====================================================================
+         10. 初期化
+      ===================================================================== */
+      async function init() {
+        await loadAllData();
+        bindEvents();
+        renderDateBar();
+        renderCategoryGrid();
+        renderCalcDisplay();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
