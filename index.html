@@ -118,6 +118,8 @@
     input[type="date"]::-webkit-calendar-picker-indicator {
       filter: invert(0.8);
     }
+  
+    .hidden { display: none !important; }
   </style>
 
 
@@ -3423,5 +3425,12 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
 </script>
 <!-- KAKEIBO_UPGRADE_PACK_V1_END -->
 
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+</script>
 </body>
 </html>
