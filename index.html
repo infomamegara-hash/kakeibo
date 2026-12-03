@@ -2170,10 +2170,22 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
     gap: 8px;
   }
   .kb-nmd-big {
-    font-size: 22px;
+    font-size: 15px;
     font-weight: 800;
-    color: #34d399;
+    color: #e2e8f0;
     font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .kb-nmd-num-zero {
+    font-size: 20px;
+    color: #10b981;
+  }
+  .kb-nmd-num-coin {
+    font-size: 20px;
+    color: #a3e635;
   }
   .kb-nmd-rate {
     font-size: 12px;
@@ -2196,9 +2208,15 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
     user-select: none;
   }
   .kb-nmd-dot.zero {
-    background: rgba(16, 185, 129, 0.24);
-    border: 1px solid rgba(52, 211, 153, 0.6);
+    background: rgba(16, 185, 129, 0.30);
+    border: 1px solid rgba(16, 185, 129, 0.75);
     color: #6ee7b7;
+    font-weight: 700;
+  }
+  .kb-nmd-dot.coin {
+    background: rgba(163, 230, 53, 0.20);
+    border: 1px solid rgba(163, 230, 53, 0.65);
+    color: #bef264;
     font-weight: 700;
   }
   .kb-nmd-dot.spent {
@@ -2761,20 +2779,34 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
     }
 
     const monthList = getMonthExpenses(expenses, y, m);
-    const spentDaySet = new Set();
+    const dayTotalMap = new Map();
     monthList.forEach(e => {
-      if ((Number(e.amount) || 0) > 0 && e.date) {
+      const amt = Number(e.amount) || 0;
+      if (amt > 0 && e.date) {
         const d = parseInt(String(e.date).split("-")[2], 10);
-        if (d >= 1 && d <= daysInMonth) spentDaySet.add(d);
+        if (d >= 1 && d <= daysInMonth) {
+          dayTotalMap.set(d, (dayTotalMap.get(d) || 0) + amt);
+        }
       }
     });
 
-    let spentElapsed = 0;
-    spentDaySet.forEach(d => { if (d <= elapsed) spentElapsed++; });
+    let zeroCount = 0;
+    let coinCount = 0;
+    let overCount = 0;
+    for (let d = 1; d <= elapsed; d++) {
+      const total = dayTotalMap.get(d) || 0;
+      if (total === 0) {
+        zeroCount++;
+      } else if (total <= 500) {
+        coinCount++;
+      } else {
+        overCount++;
+      }
+    }
 
-    const nmdCount = Math.max(0, elapsed - spentElapsed);
-    const rate = elapsed > 0 ? Math.round((nmdCount / elapsed) * 100) : 0;
-    return { elapsed, nmdCount, rate, daysInMonth, spentDaySet };
+    const defenseCount = zeroCount + coinCount;
+    const rate = elapsed > 0 ? Math.round((defenseCount / elapsed) * 100) : 0;
+    return { elapsed, zeroCount, coinCount, overCount, defenseCount, rate, daysInMonth, dayTotalMap };
   }
 
   function getBackupStatus(expenses) {
@@ -3013,30 +3045,48 @@ window.__KAKEIBO_CAT_MGR__ = (function() {
       `;
     }
 
-    // 3) No-Money-Day (NMD) Card
+    // 3) No-Money & Eco-Day (NMD) Card
     const nmd = calcNmdStats(expenses, viewY, viewM);
     let dotsHtml = "";
     for (let d = 1; d <= nmd.daysInMonth; d++) {
       let cls = "future";
+      let tip = `${d}日：未到来`;
       if (d <= nmd.elapsed) {
-        cls = nmd.spentDaySet.has(d) ? "spent" : "zero";
+        const total = nmd.dayTotalMap.get(d) || 0;
+        if (total === 0) {
+          cls = "zero";
+          tip = `${d}日：¥0（完全勝利）`;
+        } else if (total <= 500) {
+          cls = "coin";
+          tip = `${d}日：${fmtYen(total)}（ワンコイン防衛）`;
+        } else {
+          cls = "spent";
+          tip = `${d}日：${fmtYen(total)}（通常支出）`;
+        }
       }
-      dotsHtml += `<div class="kb-nmd-dot ${cls}">${d}</div>`;
+      dotsHtml += `<div class="kb-nmd-dot ${cls}" title="${tip}">${d}</div>`;
     }
     const nmdHtml = `
       <div class="kb-card">
-        <div class="kb-card-head" style="margin-bottom:4px;">
-          <div class="kb-card-title">✨ ノーマネーデー（支出0円の日）</div>
-          <span class="kb-nmd-rate">${viewM}月達成率 <strong style="color:#34d399;">${nmd.rate}%</strong></span>
+        <div class="kb-card-head" style="margin-bottom:6px;">
+          <div class="kb-card-title">✨ ノーマネー・省エネデー</div>
+          <span class="kb-nmd-rate">${viewM}月防衛率 <strong style="color:#34d399;">${nmd.rate}%</strong><span style="font-size:10px; color:#64748b;">（${nmd.defenseCount}/${nmd.elapsed}日）</span></span>
         </div>
         <div class="kb-nmd-top">
-          <div class="kb-nmd-big">${nmd.nmdCount}<span style="font-size:13px; font-weight:600; color:#94a3b8; margin-left:3px;">日 / ${nmd.elapsed}日中</span></div>
-          <div style="font-size:11px; color:#64748b;">支出あり ${nmd.elapsed - nmd.nmdCount}日</div>
+          <div class="kb-nmd-big">
+            <span>0円：<span class="kb-nmd-num-zero">${nmd.zeroCount}</span>日</span>
+            <span style="color:#475569;">／</span>
+            <span>ワンコイン以内：<span class="kb-nmd-num-coin">${nmd.coinCount}</span>日</span>
+          </div>
         </div>
         <div class="kb-nmd-dots">${dotsHtml}</div>
-        <div class="kb-nmd-legend">
-          <span><span style="color:#34d399;">■</span> 0円デー</span>
-          <span><span style="color:#475569;">■</span> 支出あり</span>
+        <div class="kb-nmd-legend" style="justify-content:space-between; flex-wrap:wrap;">
+          <div style="display:flex; gap:10px;">
+            <span><span style="color:#10b981;">■</span> 0円</span>
+            <span><span style="color:#a3e635;">■</span> 1〜500円</span>
+            <span><span style="color:#475569;">■</span> 501円〜</span>
+          </div>
+          <span>通常支出 ${nmd.overCount}日</span>
         </div>
       </div>
     `;
